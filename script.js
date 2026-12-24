@@ -1,5 +1,5 @@
 // JOLLY-SCRIPT
-// JOLLY-VERSION: 4
+// JOLLY-VERSION: 5
 // ==UserScript==
 // @name         VGarz FFA Takip
 // @namespace    vgarz-ffa-takip
@@ -538,13 +538,36 @@
     types.forEach(t => document.addEventListener(t, handler, { capture: true, passive: false }));
     setTimeout(() => { if (!done) { done = true; stopAll(); setStatus('Seçim iptal (süre doldu)'); } }, 20000);
   }
+  // Gerçek bir dokunuşun ürettiği olay dizisinin aynısı (pointer + touch + mouse + click)
   function fireAt(el, x, y) {
-    ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click'].forEach(t => {
+    const base = { bubbles: true, cancelable: true, clientX: x, clientY: y, view: window };
+    let tc = null;
+    try { tc = new Touch({ identifier: 7, target: el, clientX: x, clientY: y, pageX: x + scrollX, pageY: y + scrollY }); } catch (e) {}
+    const seq = [
+      ['pointerdown', 'p'], ['touchstart', 't'], ['pointerup', 'p'], ['touchend', 't'],
+      ['mousedown', 'm'], ['mouseup', 'm'], ['click', 'm']
+    ];
+    seq.forEach(([type, k]) => {
       try {
-        const Ev = (t.indexOf('pointer') === 0 && window.PointerEvent) ? PointerEvent : MouseEvent;
-        el.dispatchEvent(new Ev(t, { bubbles: true, cancelable: true, clientX: x, clientY: y }));
+        let ev;
+        if (k === 'p' && window.PointerEvent) ev = new PointerEvent(type, Object.assign({ pointerId: 7, pointerType: 'touch', isPrimary: true }, base));
+        else if (k === 't') {
+          if (!tc || !window.TouchEvent) return;
+          const end = type === 'touchend';
+          ev = new TouchEvent(type, { bubbles: true, cancelable: true, view: window, touches: end ? [] : [tc], targetTouches: end ? [] : [tc], changedTouches: [tc] });
+        } else ev = new MouseEvent(type, base);
+        el.dispatchEvent(ev);
       } catch (e) {}
     });
+  }
+  // Gerçekten görünüyor mu? (opacity:0, visibility:hidden, ekran dışı ve üstü örtülü olanları ayıklar)
+  function shown(el) {
+    if (!el || !visible(el)) return false;
+    try { if (el.checkVisibility && !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false; } catch (e) {}
+    const r = el.getBoundingClientRect();
+    if (r.width < 2 || r.height < 2 || r.bottom <= 0 || r.right <= 0 || r.top >= innerHeight || r.left >= innerWidth) return false;
+    const top = document.elementFromPoint(Math.min(innerWidth - 1, Math.max(0, r.left + r.width / 2)), Math.min(innerHeight - 1, Math.max(0, r.top + r.height / 2)));
+    return !!top && (top === el || el.contains(top) || top.contains(el));
   }
   function pressGold() {
     const t = readGoldSel();
@@ -736,11 +759,12 @@
   setInterval(() => {
     if (!goldOn) return;
     const pb = findPlay();
-    if (pb && visible(pb)) return;                 // menüdeyken Gold'a basma
+    if (pb && shown(pb)) return;                   // menüdeyken Gold'a basma
     const now = Date.now();
     goldTimes = goldTimes.filter(t => now - t < 3600000);
     if (goldTimes.length >= GOLD_MAX_PER_HOUR) { setStatus('Gold: saatlik sınıra ulaşıldı'); return; }
-    if (pressGold()) goldTimes.push(now);
+    if (pressGold()) { goldTimes.push(now); setStatus('Oto Gold: basıldı'); }
+    else setStatus('Oto Gold: buton bulunamadı, GOLD\'a uzun basıp yeniden seç');
   }, GOLD_EVERY_MS);
 
   setInterval(() => {
