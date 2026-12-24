@@ -1,5 +1,5 @@
 // JOLLY-SCRIPT
-// JOLLY-VERSION: 7
+// JOLLY-VERSION: 8
 // ==UserScript==
 // @name         VGarz FFA Takip
 // @namespace    vgarz-ffa-takip
@@ -531,6 +531,7 @@
       const xy = xyOf(e);
       try {
         localStorage.setItem(LS_GOLDSEL, JSON.stringify({ sel: cssPath(e.target), x: xy.x / innerWidth, y: xy.y / innerHeight }));
+        try { if (window.JollyBridge && JollyBridge.goldSel) JollyBridge.goldSel(localStorage.getItem(LS_GOLDSEL)); } catch (e2) {}
         setStatus('Gold butonu seçildi (' + e.target.tagName.toLowerCase() + '). Açmak için GOLD\'a dokun');
       } catch (er) { setStatus('Seçim kaydedilemedi'); }
       setTimeout(stopAll, 700);
@@ -586,13 +587,20 @@
     return true;
   }
 
-  chipAuto.addEventListener('click', () => { auto = !auto; wr(LS_AUTO, auto); paintChips(); });
+  // Uygulamada birden fazla sekme varsa dokunuş "hangi hesaplarda?" penceresini açar
+  function viaBridge(kind) {
+    try { if (window.JollyBridge && JollyBridge.tabCount() > 1) { JollyBridge.pick(kind); return true; } } catch (e) {}
+    return false;
+  }
+  chipAuto.addEventListener('click', () => { if (viaBridge('auto')) return; auto = !auto; wr(LS_AUTO, auto); paintChips(); });
   chipPlay.addEventListener('click', () => {
+    if (viaBridge('play')) return;
     playOn = !playOn; wr(LS_PLAY, playOn);
     if (playOn && spectOn) { spectOn = false; wr(LS_SPECT, false); }
     paintChips();
   });
   chipSpect.addEventListener('click', () => {
+    if (viaBridge('spect')) return;
     spectOn = !spectOn; wr(LS_SPECT, spectOn);
     if (spectOn && playOn) { playOn = false; wr(LS_PLAY, false); }
     setStatus(spectOn ? 'Oto İzle açık: her el sonunda İzle\'ye basar' : 'Oto İzle kapalı');
@@ -603,10 +611,59 @@
   chipGold.addEventListener('click', () => {
     if (longFired) { longFired = false; return; }
     if (picking) return;
+    if (viaBridge('gold')) return;
     if (!readGoldSel()) { startPick(); return; }   // ilk kullanımda Gold butonunu seçtir
     goldOn = !goldOn; wr(LS_GOLD, goldOn); paintChips();
     setStatus(goldOn ? 'Oto Gold açık' : 'Oto Gold kapalı');
   });
+
+  // ---- Uygulama (sekmeler) için kumanda arayüzü ----
+  let lastFollow = 0;
+  window.__jollyCtl = {
+    get(kind) { return kind === 'gold' ? goldOn : kind === 'play' ? playOn : kind === 'spect' ? spectOn : kind === 'auto' ? auto : false; },
+    set(kind, on, selStr) {
+      on = !!on;
+      if (kind === 'gold') {
+        if (!readGoldSel() && selStr) { try { localStorage.setItem(LS_GOLDSEL, selStr); } catch (e) {} }
+        if (on && !readGoldSel()) return 'nosel';
+        goldOn = on; wr(LS_GOLD, on);
+        setStatus(on ? 'Oto Gold açık' : 'Oto Gold kapalı');
+      } else if (kind === 'play') {
+        playOn = on; wr(LS_PLAY, on);
+        if (on && spectOn) { spectOn = false; wr(LS_SPECT, false); }
+      } else if (kind === 'spect') {
+        spectOn = on; wr(LS_SPECT, on);
+        if (on && playOn) { playOn = false; wr(LS_PLAY, false); }
+      } else if (kind === 'auto') { auto = on; wr(LS_AUTO, on); }
+      paintChips();
+      return 'ok';
+    },
+    // Ana hesabın seçili sunucusu ve oyunda olup olmadığı: "FFA-3|1"
+    state() {
+      let name = '';
+      document.querySelectorAll('select').forEach(sel => {
+        if (name) return;
+        const has = Array.from(sel.options).some(o => /^(FFA|WUN|EKP|EKIP|TURNUVA|ALAN|BOMB)/i.test((o.textContent || '').trim()));
+        const o = sel.options[sel.selectedIndex];
+        if (has && o) name = (o.textContent || '').trim().toUpperCase();
+      });
+      const pb = findPlay();
+      return name + '|' + ((pb && shown(pb)) ? '0' : '1');
+    },
+    // Takipçi hesap: menüdeyse ana hesabın sunucusunu seçip Oyna'ya basar
+    follow(name) {
+      if (!name) return 'no';
+      if (findFeeDialog()) return 'fee';
+      const pb = findPlay();
+      if (!(pb && shown(pb))) return 'ingame';
+      if (Date.now() - lastFollow < 15000) return 'wait';
+      lastFollow = Date.now();
+      const ok = join(name);
+      setStatus('Takip: ' + name);
+      return ok ? 'join' : 'fail';
+    }
+  };
+  try { if (window.JollyBridge && JollyBridge.goldSel && readGoldSel()) JollyBridge.goldSel(localStorage.getItem(LS_GOLDSEL)); } catch (e) {}
   paintChips();
   const info = document.createElement('div');
   info.style.cssText = 'font-size:10px;color:#8a93a6;margin-bottom:3px;word-break:break-word;';
