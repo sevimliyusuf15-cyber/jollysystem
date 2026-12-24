@@ -1,5 +1,5 @@
 // JOLLY-SCRIPT
-// JOLLY-VERSION: 3
+// JOLLY-VERSION: 4
 // ==UserScript==
 // @name         VGarz FFA Takip
 // @namespace    vgarz-ffa-takip
@@ -7,6 +7,8 @@
 // @description  Onur tablosundaki kalan süreleri oyun ekranında sağ panelde gösterir. Dokununca o sunucuyu seçer ve Oyna'ya basar. El sonu sıralama penceresini kapatır.
 // @match        *://vgarz.com/*
 // @match        *://*.vgarz.com/*
+// @match        *://ugarz.com/*
+// @match        *://*.ugarz.com/*
 // @grant        none
 // @noframes
 // ==/UserScript==
@@ -15,7 +17,7 @@
   'use strict';
 
   // ---- AYARLAR ----
-  const HOF_URL = '/tr/halloffame';   // onur tablosu adresi
+  const HOF_URL = /ugarz/i.test(location.host) ? '/halloffame' : '/tr/halloffame';   // onur tablosu adresi
   const INCLUDE = /^(FFA-\d+|WUN-1|EKP-1)$/;  // panelde görünecek satırlar
   const SHOW_COUNT = 10;              // panelde en fazla kaç satır
   const ALERT_SECS = 30;              // girdiğin sunucunun bitmesine kaç sn kala uyarı verilsin
