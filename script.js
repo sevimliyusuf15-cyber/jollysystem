@@ -1,5 +1,5 @@
 // JOLLY-SCRIPT
-// JOLLY-VERSION: 6
+// JOLLY-VERSION: 7
 // ==UserScript==
 // @name         VGarz FFA Takip
 // @namespace    vgarz-ffa-takip
@@ -450,21 +450,21 @@
   // ---- Panel ----
   const panel = document.createElement('div');
   panel.id = 'ffa-panel';
-  panel.style.cssText = 'position:fixed;top:24%;right:0;max-height:70vh;overflow-y:auto;z-index:2147483647;width:156px;' +
-    'background:rgba(13,16,23,.92);color:#fff;font:14px/1.4 sans-serif;padding:8px 10px;' +
+  panel.style.cssText = 'position:fixed;top:24%;right:0;max-height:70vh;overflow-y:auto;z-index:2147483647;width:140px;' +
+    'background:rgba(13,16,23,.92);color:#fff;font:13px/1.35 sans-serif;padding:6px 8px;' +
     'border-radius:16px 0 0 16px;border-left:3px solid #ffa726;box-shadow:0 0 10px rgba(0,0,0,.6);';
   const head = document.createElement('div');
-  head.style.cssText = 'font-weight:bold;font-size:16px;color:#ffa726;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;';
-  head.innerHTML = '<span>FFA</span><span id="ffa-toggle" style="opacity:.9;font-size:24px;line-height:1;padding:2px 10px;margin:-4px -6px -4px 0;">–</span>';
+  head.style.cssText = 'font-weight:bold;font-size:13px;color:#ffa726;margin-bottom:4px;display:flex;justify-content:space-between;align-items:center;';
+  head.innerHTML = '<span>FFA</span><span id="ffa-toggle" style="opacity:.9;font-size:18px;line-height:1;padding:2px 8px;margin:-3px -4px -3px 0;">–</span>';
   const stat = document.createElement('div');
-  stat.style.cssText = 'font-size:12px;color:#9fd;margin-bottom:5px;word-break:break-word;';
+  stat.style.cssText = 'font-size:11px;color:#9fd;margin-bottom:5px;word-break:break-word;';
   const body = document.createElement('div');
   const nextBox = document.createElement('div');
   nextBox.style.cssText = 'display:none;margin:4px 0;padding:12px 6px;border-radius:10px;background:#c62828;' +
     'color:#fff;font-weight:bold;font-size:15px;text-align:center;animation:ffapulse 1s infinite;';
   const styleEl = document.createElement('style');
   styleEl.textContent = '@keyframes ffapulse{0%,100%{opacity:1}50%{opacity:.45}}' +
-    '#ffa-panel.ffa-min{width:auto !important;min-width:0 !important;padding:5px 10px !important;overflow:hidden !important;}' +
+    '#ffa-panel.ffa-min{width:auto !important;min-width:0 !important;padding:2px 6px !important;overflow:hidden !important;}' +
     '#ffa-panel.ffa-min>*:not(:first-child){display:none !important;}' +
     '#ffa-panel.ffa-min>:first-child{margin-bottom:0 !important;gap:10px;}';
   document.head.appendChild(styleEl);
@@ -478,11 +478,11 @@
   let picking = false, pickTimer = null, longFired = false;
 
   const chips = document.createElement('div');
-  chips.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px;';
+  chips.style.cssText = 'display:flex;flex-wrap:wrap;gap:4px;margin:3px 0 6px;';
   function mkChip(label) {
     const c = document.createElement('div');
     c.textContent = label;
-    c.style.cssText = 'flex:1 1 40%;padding:13px 0;border-radius:10px;text-align:center;font-size:13px;font-weight:bold;' +
+    c.style.cssText = 'flex:1 1 40%;padding:9px 0;border-radius:8px;text-align:center;font-size:11px;font-weight:bold;' +
       'user-select:none;touch-action:manipulation;cursor:pointer;';
     chips.appendChild(c);
     return c;
@@ -609,7 +609,7 @@
   });
   paintChips();
   const info = document.createElement('div');
-  info.style.cssText = 'font-size:11px;color:#8a93a6;margin-bottom:3px;word-break:break-word;';
+  info.style.cssText = 'font-size:10px;color:#8a93a6;margin-bottom:3px;word-break:break-word;';
   info.style.cursor = 'pointer';
   info.addEventListener('click', () => {
     let box = document.getElementById('ffa-diag');
@@ -654,7 +654,7 @@
     list.slice(0, SHOW_COUNT).forEach(f => {
       const row = document.createElement('div');
       const isMine = mine && mine.name === f.name;
-      row.style.cssText = 'display:flex;justify-content:space-between;padding:10px 0;font-size:14px;' +
+      row.style.cssText = 'display:flex;justify-content:space-between;padding:7px 0;font-size:13px;' +
         'border-top:1px solid rgba(255,255,255,.12);' + (isMine ? 'color:#ffd54a;font-weight:bold;' : '');
       row.innerHTML = '<span>' + f.name + (isMine ? ' ★' : '') + '</span><span>' + fmt(f.secs) + '</span>';
       row.addEventListener('click', () => {
