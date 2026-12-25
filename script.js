@@ -1,5 +1,5 @@
 // JOLLY-SCRIPT
-// JOLLY-VERSION: 8
+// JOLLY-VERSION: 9
 // ==UserScript==
 // @name         VGarz FFA Takip
 // @namespace    vgarz-ffa-takip
@@ -793,6 +793,8 @@
           const t = (p.innerText || '').toUpperCase().replace(/İ/g, 'I');
           if (t.length > 1500) break;
           if (Array.from(p.querySelectorAll(BTN)).filter(isKapat).length > 1) break; // çok geniş kap: başka Kapat'lar da var
+          // Ayarlar penceresi (onay kutuları / "Isim göster", "Skor göster") sıralama değildir: dokunma
+          if (p.querySelector('input[type=checkbox]') || t.indexOf('PERFORMANS MODU') >= 0 || t.indexOf('YILBASI TEMASI') >= 0) break;
           if (t.indexOf('ISIM') >= 0 && t.indexOf('SKOR') >= 0) { ok = true; break; }
         }
         if (ok) {
