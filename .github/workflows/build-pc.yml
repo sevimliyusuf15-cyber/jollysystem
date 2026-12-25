@@ -1,0 +1,57 @@
+name: PC derle
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  pc:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: PC zip var mi
+        id: chk
+        shell: bash
+        run: |
+          if ls JollyPC*.zip >/dev/null 2>&1; then echo "has=1" >> "$GITHUB_OUTPUT"; else echo "has=0" >> "$GITHUB_OUTPUT"; fi
+
+      - name: Zip ac
+        if: steps.chk.outputs.has == '1'
+        shell: pwsh
+        run: |
+          $z = (Get-ChildItem JollyPC*.zip | Sort-Object Name | Select-Object -First 1).FullName
+          Expand-Archive -Path $z -DestinationPath . -Force
+
+      - uses: actions/setup-node@v4
+        if: steps.chk.outputs.has == '1'
+        with:
+          node-version: 20
+
+      - name: EXE derle
+        if: steps.chk.outputs.has == '1'
+        working-directory: JollyPC
+        shell: bash
+        run: |
+          npm install --no-audit --no-fund
+          npx electron-builder --win portable --publish never
+          ls -la dist
+
+      - name: EXE yukle
+        if: steps.chk.outputs.has == '1'
+        uses: actions/upload-artifact@v4
+        with:
+          name: JollySystem-PC
+          path: JollyPC/dist/JollySystem-PC.exe
+
+      - name: Yayinla
+        if: steps.chk.outputs.has == '1'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: pc-latest
+          name: JollySystem PC (son surum)
+          files: JollyPC/dist/JollySystem-PC.exe
+          make_latest: false
