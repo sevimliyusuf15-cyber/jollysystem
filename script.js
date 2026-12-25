@@ -1,5 +1,5 @@
 // JOLLY-SCRIPT
-// JOLLY-VERSION: 9
+// JOLLY-VERSION: 10
 // ==UserScript==
 // @name         VGarz FFA Takip
 // @namespace    vgarz-ffa-takip
@@ -870,11 +870,11 @@
       target.dispatchEvent(e);
     });
   }
+  let spaceCount = 0;
   setInterval(() => {
-    if (!spaceOn) return;
-    const pb = findPlay();
-    if (pb && shown(pb)) return;                   // menüdeyken basma
+    if (!spaceOn) { spaceCount = 0; return; }
     pressSpace();
+    if (++spaceCount % 4 === 0) setStatus('Oto Space: ' + spaceCount);   // çalıştığını gösteren sayaç
   }, SPACE_EVERY_MS);
 
   // ---- Ücretli oda: "Bu odaya giriş ücreti ... Kabul ediyor musunuz?" -> Evet ----
