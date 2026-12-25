@@ -1,5 +1,5 @@
 // JOLLY-SCRIPT
-// JOLLY-VERSION: 10
+// JOLLY-VERSION: 9
 // ==UserScript==
 // @name         VGarz FFA Takip
 // @namespace    vgarz-ffa-takip
@@ -487,12 +487,15 @@
     chips.appendChild(c);
     return c;
   }
-  const chipAuto = mkChip('GEÇİŞ'), chipGold = mkChip('GOLD'), chipPlay = mkChip('OYNA'), chipSpect = mkChip('İZLE');
+  const chipAuto = mkChip('GEÇİŞ'), chipGold = mkChip('GOLD'), chipPlay = mkChip('OYNA'), chipSpect = mkChip('İZLE'), chipSpace = mkChip('OTO SPACE');
+  const LS_OSPACE = 'vgarz_ffa_ospace';
+  let spaceOn = rd(LS_OSPACE);
   function paintChips() {
     const col = on => on ? '#2e7d32' : '#555';
     chipAuto.style.background = col(auto);
     chipPlay.style.background = col(playOn);
     chipSpect.style.background = col(spectOn);
+    chipSpace.style.background = col(spaceOn);
     chipGold.style.background = picking ? '#ef6c00' : col(goldOn);
   }
 
@@ -606,6 +609,12 @@
     setStatus(spectOn ? 'Oto İzle açık: her el sonunda İzle\'ye basar' : 'Oto İzle kapalı');
     paintChips();
   });
+  function setSpace(on) {
+    spaceOn = on; wr(LS_OSPACE, on);
+    setStatus(on ? 'Oto Space açık' : 'Oto Space kapalı');
+    paintChips();
+  }
+  chipSpace.addEventListener('click', () => { if (viaBridge('ospace')) return; setSpace(!spaceOn); });
   chipGold.addEventListener('pointerdown', () => { longFired = false; pickTimer = setTimeout(() => { longFired = true; startPick(); }, 700); });
   ['pointerup', 'pointerleave', 'pointercancel'].forEach(t => chipGold.addEventListener(t, () => clearTimeout(pickTimer)));
   chipGold.addEventListener('click', () => {
@@ -620,7 +629,7 @@
   // ---- Uygulama (sekmeler) için kumanda arayüzü ----
   let lastFollow = 0;
   window.__jollyCtl = {
-    get(kind) { return kind === 'gold' ? goldOn : kind === 'play' ? playOn : kind === 'spect' ? spectOn : kind === 'auto' ? auto : false; },
+    get(kind) { return kind === 'gold' ? goldOn : kind === 'play' ? playOn : kind === 'spect' ? spectOn : kind === 'auto' ? auto : kind === 'ospace' ? spaceOn : false; },
     set(kind, on, selStr) {
       on = !!on;
       if (kind === 'gold') {
@@ -635,6 +644,7 @@
         spectOn = on; wr(LS_SPECT, on);
         if (on && playOn) { playOn = false; wr(LS_PLAY, false); }
       } else if (kind === 'auto') { auto = on; wr(LS_AUTO, on); }
+      else if (kind === 'ospace') { setSpace(on); }
       paintChips();
       return 'ok';
     },
@@ -793,8 +803,6 @@
           const t = (p.innerText || '').toUpperCase().replace(/İ/g, 'I');
           if (t.length > 1500) break;
           if (Array.from(p.querySelectorAll(BTN)).filter(isKapat).length > 1) break; // çok geniş kap: başka Kapat'lar da var
-          // Ayarlar penceresi (onay kutuları / "Isim göster", "Skor göster") sıralama değildir: dokunma
-          if (p.querySelector('input[type=checkbox]') || t.indexOf('PERFORMANS MODU') >= 0 || t.indexOf('YILBASI TEMASI') >= 0) break;
           if (t.indexOf('ISIM') >= 0 && t.indexOf('SKOR') >= 0) { ok = true; break; }
         }
         if (ok) {
@@ -810,7 +818,7 @@
 
   // ---- Oto Gold ve Oto Oyna döngüleri ----
   const GOLD_EVERY_MS = 10000;      // Gold kaç ms'de bir basılsın
-  const GOLD_MAX_PER_HOUR = 400;    // saatte en fazla kaç basış (takılma koruması)
+  const GOLD_MAX_PER_HOUR = 120;    // saatte en fazla kaç basış (takılma koruması)
   const PLAY_WAIT_MS = 5000;        // Oyna butonu bu kadar süre ekranda kalırsa bas
   const PLAY_RETRY_MS = 15000;      // iki Oto Oyna denemesi arası
   let goldTimes = [], playSeen = 0, lastPlayTry = 0;
@@ -848,6 +856,26 @@
     setStatus('Oto Oyna: Oyna\'ya basıldı');
   }, 1000);
 
+
+  // ---- Oto Space: açıkken saniyede 4 kez Space gönderir ----
+  const SPACE_EVERY_MS = 250;
+  function pressSpace() {
+    const target = document.querySelector('canvas') || document;
+    ['keydown', 'keyup'].forEach(type => {
+      const e = new KeyboardEvent(type, { key: ' ', code: 'Space', bubbles: true, cancelable: true });
+      try {
+        Object.defineProperty(e, 'keyCode', { get: () => 32 });
+        Object.defineProperty(e, 'which', { get: () => 32 });
+      } catch (x) {}
+      target.dispatchEvent(e);
+    });
+  }
+  setInterval(() => {
+    if (!spaceOn) return;
+    const pb = findPlay();
+    if (pb && shown(pb)) return;                   // menüdeyken basma
+    pressSpace();
+  }, SPACE_EVERY_MS);
 
   // ---- Ücretli oda: "Bu odaya giriş ücreti ... Kabul ediyor musunuz?" -> Evet ----
   // OYNA açıkken pencere kim açarsa açsın (betik, oyun ya da sen) Evet'e basar. Tutar sınırı yok.
