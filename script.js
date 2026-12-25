@@ -1,5 +1,5 @@
 // JOLLY-SCRIPT
-// JOLLY-VERSION: 9
+// JOLLY-VERSION: 10
 // ==UserScript==
 // @name         VGarz FFA Takip
 // @namespace    vgarz-ffa-takip
@@ -810,7 +810,7 @@
 
   // ---- Oto Gold ve Oto Oyna döngüleri ----
   const GOLD_EVERY_MS = 10000;      // Gold kaç ms'de bir basılsın
-  const GOLD_MAX_PER_HOUR = 120;    // saatte en fazla kaç basış (takılma koruması)
+  const GOLD_MAX_PER_HOUR = 400;    // saatte en fazla kaç basış (takılma koruması)
   const PLAY_WAIT_MS = 5000;        // Oyna butonu bu kadar süre ekranda kalırsa bas
   const PLAY_RETRY_MS = 15000;      // iki Oto Oyna denemesi arası
   let goldTimes = [], playSeen = 0, lastPlayTry = 0;
