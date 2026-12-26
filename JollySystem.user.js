@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         JollySystem
 // @namespace    jollysystem
-// @version      13.0
+// @version      14.0
 // @description  VGARZ paneli: FFA takip, oto geçiş, Gold, Oyna, İzle, ücret onayı, Kapat
 // @match        *://vgarz.com/*
 // @match        *://*.vgarz.com/*
@@ -452,8 +452,8 @@
   const panel = document.createElement('div');
   panel.id = 'ffa-panel';
   panel.style.cssText = 'position:fixed;top:24%;right:0;max-height:70vh;overflow-y:auto;z-index:2147483647;width:140px;' +
-    'background:rgba(13,16,23,.92);color:#fff;font:13px/1.35 sans-serif;padding:6px 8px;' +
-    'border-radius:16px 0 0 16px;border-left:3px solid #ffa726;box-shadow:0 0 10px rgba(0,0,0,.6);';
+    'background:rgba(10,14,26,.94);color:#fff;font:13px/1.35 sans-serif;padding:8px 9px;' +
+    'border-radius:16px 0 0 16px;border:1px solid #ff9800;border-right:0;box-shadow:0 0 18px rgba(255,152,0,.45);';
   const head = document.createElement('div');
   head.style.cssText = 'font-weight:bold;font-size:13px;color:#ffa726;margin-bottom:4px;display:flex;justify-content:space-between;align-items:center;';
   head.innerHTML = '<span>FFA</span><span id="ffa-toggle" style="opacity:.9;font-size:18px;line-height:1;padding:2px 8px;margin:-3px -4px -3px 0;">–</span>';
@@ -483,19 +483,27 @@
   function mkChip(label) {
     const c = document.createElement('div');
     c.textContent = label;
-    c.style.cssText = 'flex:1 1 40%;padding:9px 0;border-radius:8px;text-align:center;font-size:11px;font-weight:bold;' +
-      'user-select:none;touch-action:manipulation;cursor:pointer;';
+    c.style.cssText = 'flex:1 1 40%;padding:10px 0;border-radius:10px;text-align:center;font-size:11px;font-weight:900;' +
+      'border:1px solid #2a3558;user-select:none;touch-action:manipulation;cursor:pointer;';
     chips.appendChild(c);
     return c;
   }
   const chipAuto = mkChip('GEÇİŞ'), chipGold = mkChip('GOLD'), chipPlay = mkChip('OYNA'), chipSpect = mkChip('İZLE');
   chipSpect.style.display = 'none';   // İZLE düğmesi kullanıcının isteğiyle gizli
   function paintChips() {
-    const col = on => on ? '#2e7d32' : '#555';
-    chipAuto.style.background = col(auto);
-    chipPlay.style.background = col(playOn);
-    chipSpect.style.background = col(spectOn);
-    chipGold.style.background = picking ? '#ef6c00' : col(goldOn);
+    const GREEN = 'linear-gradient(135deg,#00c853,#00e676)', OFF = '#141a2c', ORANGE = 'linear-gradient(135deg,#ff9800,#ff3d00)';
+    const paint = (el, bg) => {
+      el.style.background = bg;
+      const lit = bg !== OFF;
+      el.style.color = bg === GREEN ? '#00130a' : lit ? '#fff' : '#9fb0ff';
+      el.style.borderColor = bg === GREEN ? '#69f0ae' : lit ? '#ffab40' : '#2a3558';
+      el.style.boxShadow = bg === GREEN ? '0 0 12px rgba(0,230,118,.55)' : lit ? '0 0 12px rgba(255,109,0,.6)' : 'none';
+    };
+    const col = on => on ? GREEN : OFF;
+    paint(chipAuto, col(auto));
+    paint(chipPlay, col(playOn));
+    paint(chipSpect, col(spectOn));
+    paint(chipGold, picking ? ORANGE : col(goldOn));
   }
 
   function readGoldSel() { try { return JSON.parse(localStorage.getItem(LS_GOLDSEL)); } catch (e) { return null; } }
@@ -713,8 +721,8 @@
     list.slice(0, SHOW_COUNT).forEach(f => {
       const row = document.createElement('div');
       const isMine = mine && mine.name === f.name;
-      row.style.cssText = 'display:flex;justify-content:space-between;padding:7px 0;font-size:13px;' +
-        'border-top:1px solid rgba(255,255,255,.12);' + (isMine ? 'color:#ffd54a;font-weight:bold;' : '');
+      row.style.cssText = 'display:flex;justify-content:space-between;padding:7px 8px;margin:3px 0;font-size:13px;border-radius:9px;background:#0f1526;' +
+        (isMine ? 'border:1px solid #00e5ff;box-shadow:0 0 10px rgba(0,229,255,.4);color:#00e5ff;font-weight:bold;' : 'border:1px solid #1b2442;');
       row.innerHTML = '<span>' + f.name + (isMine ? ' ★' : '') + '</span><span>' + fmt(f.secs) + '</span>';
       row.addEventListener('click', () => {
         const ok = join(f.name);
