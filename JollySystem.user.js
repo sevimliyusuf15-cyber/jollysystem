@@ -1,10 +1,12 @@
 // ==UserScript==
 // @name         JollySystem
 // @namespace    jollysystem
-// @version      3.0
+// @version      12.0
 // @description  VGARZ paneli: FFA takip, oto geçiş, Gold, Oyna, İzle, ücret onayı, Kapat
 // @match        *://vgarz.com/*
 // @match        *://*.vgarz.com/*
+// @match        *://ugarz.com/*
+// @match        *://*.ugarz.com/*
 // @grant        none
 // @noframes
 // @run-at       document-idle
@@ -16,7 +18,7 @@
   'use strict';
 
   // ---- AYARLAR ----
-  const HOF_URL = '/tr/halloffame';   // onur tablosu adresi
+  const HOF_URL = /ugarz/i.test(location.host) ? '/halloffame' : '/tr/halloffame';   // onur tablosu adresi
   const INCLUDE = /^(FFA-\d+|WUN-1|EKP-1)$/;  // panelde görünecek satırlar
   const SHOW_COUNT = 10;              // panelde en fazla kaç satır
   const ALERT_SECS = 30;              // girdiğin sunucunun bitmesine kaç sn kala uyarı verilsin
@@ -449,21 +451,21 @@
   // ---- Panel ----
   const panel = document.createElement('div');
   panel.id = 'ffa-panel';
-  panel.style.cssText = 'position:fixed;top:24%;right:0;max-height:70vh;overflow-y:auto;z-index:2147483647;width:118px;' +
-    'background:rgba(15,15,20,.82);color:#fff;font:12px/1.35 sans-serif;padding:6px 8px;' +
-    'border-radius:10px 0 0 10px;box-shadow:0 0 6px rgba(0,0,0,.5);';
+  panel.style.cssText = 'position:fixed;top:24%;right:0;max-height:70vh;overflow-y:auto;z-index:2147483647;width:140px;' +
+    'background:rgba(13,16,23,.92);color:#fff;font:13px/1.35 sans-serif;padding:6px 8px;' +
+    'border-radius:16px 0 0 16px;border-left:3px solid #ffa726;box-shadow:0 0 10px rgba(0,0,0,.6);';
   const head = document.createElement('div');
-  head.style.cssText = 'font-weight:bold;margin-bottom:4px;display:flex;justify-content:space-between;';
-  head.innerHTML = '<span>FFA</span><span id="ffa-toggle" style="opacity:.7">–</span>';
+  head.style.cssText = 'font-weight:bold;font-size:13px;color:#ffa726;margin-bottom:4px;display:flex;justify-content:space-between;align-items:center;';
+  head.innerHTML = '<span>FFA</span><span id="ffa-toggle" style="opacity:.9;font-size:18px;line-height:1;padding:2px 8px;margin:-3px -4px -3px 0;">–</span>';
   const stat = document.createElement('div');
-  stat.style.cssText = 'font-size:10px;color:#9fd;margin-bottom:3px;word-break:break-word;';
+  stat.style.cssText = 'font-size:11px;color:#9fd;margin-bottom:5px;word-break:break-word;';
   const body = document.createElement('div');
   const nextBox = document.createElement('div');
-  nextBox.style.cssText = 'display:none;margin:4px 0;padding:7px 4px;border-radius:6px;background:#c62828;' +
-    'color:#fff;font-weight:bold;font-size:12px;text-align:center;animation:ffapulse 1s infinite;';
+  nextBox.style.cssText = 'display:none;margin:4px 0;padding:12px 6px;border-radius:10px;background:#c62828;' +
+    'color:#fff;font-weight:bold;font-size:15px;text-align:center;animation:ffapulse 1s infinite;';
   const styleEl = document.createElement('style');
   styleEl.textContent = '@keyframes ffapulse{0%,100%{opacity:1}50%{opacity:.45}}' +
-    '#ffa-panel.ffa-min{width:auto !important;min-width:0 !important;padding:5px 10px !important;overflow:hidden !important;}' +
+    '#ffa-panel.ffa-min{width:auto !important;min-width:0 !important;padding:2px 6px !important;overflow:hidden !important;}' +
     '#ffa-panel.ffa-min>*:not(:first-child){display:none !important;}' +
     '#ffa-panel.ffa-min>:first-child{margin-bottom:0 !important;gap:10px;}';
   document.head.appendChild(styleEl);
@@ -477,11 +479,11 @@
   let picking = false, pickTimer = null, longFired = false;
 
   const chips = document.createElement('div');
-  chips.style.cssText = 'display:flex;flex-wrap:wrap;gap:3px;margin:3px 0 4px;';
+  chips.style.cssText = 'display:flex;flex-wrap:wrap;gap:4px;margin:3px 0 6px;';
   function mkChip(label) {
     const c = document.createElement('div');
     c.textContent = label;
-    c.style.cssText = 'flex:1 1 40%;padding:5px 0;border-radius:5px;text-align:center;font-size:9px;font-weight:bold;' +
+    c.style.cssText = 'flex:1 1 40%;padding:9px 0;border-radius:8px;text-align:center;font-size:11px;font-weight:bold;' +
       'user-select:none;touch-action:manipulation;cursor:pointer;';
     chips.appendChild(c);
     return c;
@@ -530,6 +532,7 @@
       const xy = xyOf(e);
       try {
         localStorage.setItem(LS_GOLDSEL, JSON.stringify({ sel: cssPath(e.target), x: xy.x / innerWidth, y: xy.y / innerHeight }));
+        try { if (window.JollyBridge && JollyBridge.goldSel) JollyBridge.goldSel(localStorage.getItem(LS_GOLDSEL)); } catch (e2) {}
         setStatus('Gold butonu seçildi (' + e.target.tagName.toLowerCase() + '). Açmak için GOLD\'a dokun');
       } catch (er) { setStatus('Seçim kaydedilemedi'); }
       setTimeout(stopAll, 700);
@@ -537,13 +540,36 @@
     types.forEach(t => document.addEventListener(t, handler, { capture: true, passive: false }));
     setTimeout(() => { if (!done) { done = true; stopAll(); setStatus('Seçim iptal (süre doldu)'); } }, 20000);
   }
+  // Gerçek bir dokunuşun ürettiği olay dizisinin aynısı (pointer + touch + mouse + click)
   function fireAt(el, x, y) {
-    ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click'].forEach(t => {
+    const base = { bubbles: true, cancelable: true, clientX: x, clientY: y, view: window };
+    let tc = null;
+    try { tc = new Touch({ identifier: 7, target: el, clientX: x, clientY: y, pageX: x + scrollX, pageY: y + scrollY }); } catch (e) {}
+    const seq = [
+      ['pointerdown', 'p'], ['touchstart', 't'], ['pointerup', 'p'], ['touchend', 't'],
+      ['mousedown', 'm'], ['mouseup', 'm'], ['click', 'm']
+    ];
+    seq.forEach(([type, k]) => {
       try {
-        const Ev = (t.indexOf('pointer') === 0 && window.PointerEvent) ? PointerEvent : MouseEvent;
-        el.dispatchEvent(new Ev(t, { bubbles: true, cancelable: true, clientX: x, clientY: y }));
+        let ev;
+        if (k === 'p' && window.PointerEvent) ev = new PointerEvent(type, Object.assign({ pointerId: 7, pointerType: 'touch', isPrimary: true }, base));
+        else if (k === 't') {
+          if (!tc || !window.TouchEvent) return;
+          const end = type === 'touchend';
+          ev = new TouchEvent(type, { bubbles: true, cancelable: true, view: window, touches: end ? [] : [tc], targetTouches: end ? [] : [tc], changedTouches: [tc] });
+        } else ev = new MouseEvent(type, base);
+        el.dispatchEvent(ev);
       } catch (e) {}
     });
+  }
+  // Gerçekten görünüyor mu? (opacity:0, visibility:hidden, ekran dışı ve üstü örtülü olanları ayıklar)
+  function shown(el) {
+    if (!el || !visible(el)) return false;
+    try { if (el.checkVisibility && !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false; } catch (e) {}
+    const r = el.getBoundingClientRect();
+    if (r.width < 2 || r.height < 2 || r.bottom <= 0 || r.right <= 0 || r.top >= innerHeight || r.left >= innerWidth) return false;
+    const top = document.elementFromPoint(Math.min(innerWidth - 1, Math.max(0, r.left + r.width / 2)), Math.min(innerHeight - 1, Math.max(0, r.top + r.height / 2)));
+    return !!top && (top === el || el.contains(top) || top.contains(el));
   }
   function pressGold() {
     const t = readGoldSel();
@@ -562,13 +588,20 @@
     return true;
   }
 
-  chipAuto.addEventListener('click', () => { auto = !auto; wr(LS_AUTO, auto); paintChips(); });
+  // Uygulamada birden fazla sekme varsa dokunuş "hangi hesaplarda?" penceresini açar
+  function viaBridge(kind) {
+    try { if (window.JollyBridge && JollyBridge.tabCount() > 1) { JollyBridge.pick(kind); return true; } } catch (e) {}
+    return false;
+  }
+  chipAuto.addEventListener('click', () => { if (viaBridge('auto')) return; auto = !auto; wr(LS_AUTO, auto); paintChips(); });
   chipPlay.addEventListener('click', () => {
+    if (viaBridge('play')) return;
     playOn = !playOn; wr(LS_PLAY, playOn);
     if (playOn && spectOn) { spectOn = false; wr(LS_SPECT, false); }
     paintChips();
   });
   chipSpect.addEventListener('click', () => {
+    if (viaBridge('spect')) return;
     spectOn = !spectOn; wr(LS_SPECT, spectOn);
     if (spectOn && playOn) { playOn = false; wr(LS_PLAY, false); }
     setStatus(spectOn ? 'Oto İzle açık: her el sonunda İzle\'ye basar' : 'Oto İzle kapalı');
@@ -579,13 +612,62 @@
   chipGold.addEventListener('click', () => {
     if (longFired) { longFired = false; return; }
     if (picking) return;
+    if (viaBridge('gold')) return;
     if (!readGoldSel()) { startPick(); return; }   // ilk kullanımda Gold butonunu seçtir
     goldOn = !goldOn; wr(LS_GOLD, goldOn); paintChips();
     setStatus(goldOn ? 'Oto Gold açık' : 'Oto Gold kapalı');
   });
+
+  // ---- Uygulama (sekmeler) için kumanda arayüzü ----
+  let lastFollow = 0;
+  window.__jollyCtl = {
+    get(kind) { return kind === 'gold' ? goldOn : kind === 'play' ? playOn : kind === 'spect' ? spectOn : kind === 'auto' ? auto : false; },
+    set(kind, on, selStr) {
+      on = !!on;
+      if (kind === 'gold') {
+        if (!readGoldSel() && selStr) { try { localStorage.setItem(LS_GOLDSEL, selStr); } catch (e) {} }
+        if (on && !readGoldSel()) return 'nosel';
+        goldOn = on; wr(LS_GOLD, on);
+        setStatus(on ? 'Oto Gold açık' : 'Oto Gold kapalı');
+      } else if (kind === 'play') {
+        playOn = on; wr(LS_PLAY, on);
+        if (on && spectOn) { spectOn = false; wr(LS_SPECT, false); }
+      } else if (kind === 'spect') {
+        spectOn = on; wr(LS_SPECT, on);
+        if (on && playOn) { playOn = false; wr(LS_PLAY, false); }
+      } else if (kind === 'auto') { auto = on; wr(LS_AUTO, on); }
+      paintChips();
+      return 'ok';
+    },
+    // Ana hesabın seçili sunucusu ve oyunda olup olmadığı: "FFA-3|1"
+    state() {
+      let name = '';
+      document.querySelectorAll('select').forEach(sel => {
+        if (name) return;
+        const has = Array.from(sel.options).some(o => /^(FFA|WUN|EKP|EKIP|TURNUVA|ALAN|BOMB)/i.test((o.textContent || '').trim()));
+        const o = sel.options[sel.selectedIndex];
+        if (has && o) name = (o.textContent || '').trim().toUpperCase();
+      });
+      const pb = findPlay();
+      return name + '|' + ((pb && shown(pb)) ? '0' : '1');
+    },
+    // Takipçi hesap: menüdeyse ana hesabın sunucusunu seçip Oyna'ya basar
+    follow(name) {
+      if (!name) return 'no';
+      if (findFeeDialog()) return 'fee';
+      const pb = findPlay();
+      if (!(pb && shown(pb))) return 'ingame';
+      if (Date.now() - lastFollow < 15000) return 'wait';
+      lastFollow = Date.now();
+      const ok = join(name);
+      setStatus('Takip: ' + name);
+      return ok ? 'join' : 'fail';
+    }
+  };
+  try { if (window.JollyBridge && JollyBridge.goldSel && readGoldSel()) JollyBridge.goldSel(localStorage.getItem(LS_GOLDSEL)); } catch (e) {}
   paintChips();
   const info = document.createElement('div');
-  info.style.cssText = 'font-size:9px;color:#8a93a6;margin-bottom:3px;word-break:break-word;';
+  info.style.cssText = 'font-size:10px;color:#8a93a6;margin-bottom:3px;word-break:break-word;';
   info.style.cursor = 'pointer';
   info.addEventListener('click', () => {
     let box = document.getElementById('ffa-diag');
@@ -630,7 +712,7 @@
     list.slice(0, SHOW_COUNT).forEach(f => {
       const row = document.createElement('div');
       const isMine = mine && mine.name === f.name;
-      row.style.cssText = 'display:flex;justify-content:space-between;padding:4px 0;' +
+      row.style.cssText = 'display:flex;justify-content:space-between;padding:7px 0;font-size:13px;' +
         'border-top:1px solid rgba(255,255,255,.12);' + (isMine ? 'color:#ffd54a;font-weight:bold;' : '');
       row.innerHTML = '<span>' + f.name + (isMine ? ' ★' : '') + '</span><span>' + fmt(f.secs) + '</span>';
       row.addEventListener('click', () => {
@@ -712,6 +794,8 @@
           const t = (p.innerText || '').toUpperCase().replace(/İ/g, 'I');
           if (t.length > 1500) break;
           if (Array.from(p.querySelectorAll(BTN)).filter(isKapat).length > 1) break; // çok geniş kap: başka Kapat'lar da var
+          // Ayarlar penceresi (onay kutuları / "Isim göster", "Skor göster") sıralama değildir: dokunma
+          if (p.querySelector('input[type=checkbox]') || t.indexOf('PERFORMANS MODU') >= 0 || t.indexOf('YILBASI TEMASI') >= 0) break;
           if (t.indexOf('ISIM') >= 0 && t.indexOf('SKOR') >= 0) { ok = true; break; }
         }
         if (ok) {
@@ -727,7 +811,7 @@
 
   // ---- Oto Gold ve Oto Oyna döngüleri ----
   const GOLD_EVERY_MS = 10000;      // Gold kaç ms'de bir basılsın
-  const GOLD_MAX_PER_HOUR = 120;    // saatte en fazla kaç basış (takılma koruması)
+  const GOLD_MAX_PER_HOUR = 400;    // saatte en fazla kaç basış (takılma koruması)
   const PLAY_WAIT_MS = 5000;        // Oyna butonu bu kadar süre ekranda kalırsa bas
   const PLAY_RETRY_MS = 15000;      // iki Oto Oyna denemesi arası
   let goldTimes = [], playSeen = 0, lastPlayTry = 0;
@@ -735,11 +819,12 @@
   setInterval(() => {
     if (!goldOn) return;
     const pb = findPlay();
-    if (pb && visible(pb)) return;                 // menüdeyken Gold'a basma
+    if (pb && shown(pb)) return;                   // menüdeyken Gold'a basma
     const now = Date.now();
     goldTimes = goldTimes.filter(t => now - t < 3600000);
     if (goldTimes.length >= GOLD_MAX_PER_HOUR) { setStatus('Gold: saatlik sınıra ulaşıldı'); return; }
-    if (pressGold()) goldTimes.push(now);
+    if (pressGold()) { goldTimes.push(now); setStatus('Oto Gold: basıldı'); }
+    else setStatus('Oto Gold: buton bulunamadı, GOLD\'a uzun basıp yeniden seç');
   }, GOLD_EVERY_MS);
 
   setInterval(() => {
