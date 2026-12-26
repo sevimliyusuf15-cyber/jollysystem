@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         JollySystem
 // @namespace    jollysystem
-// @version      12.0
+// @version      13.0
 // @description  VGARZ paneli: FFA takip, oto geçiş, Gold, Oyna, İzle, ücret onayı, Kapat
 // @match        *://vgarz.com/*
 // @match        *://*.vgarz.com/*
@@ -474,7 +474,7 @@
   const rd = k => { try { return localStorage.getItem(k) === '1'; } catch (e) { return false; } };
   const wr = (k, v) => { try { localStorage.setItem(k, v ? '1' : '0'); } catch (e) {} };
   const LS_SPECT = 'vgarz_ffa_spect';
-  let auto = rd(LS_AUTO), goldOn = rd(LS_GOLD), playOn = rd(LS_PLAY), spectOn = rd(LS_SPECT);
+  let auto = rd(LS_AUTO), goldOn = rd(LS_GOLD), playOn = rd(LS_PLAY), spectOn = false;
   if (playOn && spectOn) { spectOn = false; wr(LS_SPECT, false); }
   let picking = false, pickTimer = null, longFired = false;
 
@@ -489,6 +489,7 @@
     return c;
   }
   const chipAuto = mkChip('GEÇİŞ'), chipGold = mkChip('GOLD'), chipPlay = mkChip('OYNA'), chipSpect = mkChip('İZLE');
+  chipSpect.style.display = 'none';   // İZLE düğmesi kullanıcının isteğiyle gizli
   function paintChips() {
     const col = on => on ? '#2e7d32' : '#555';
     chipAuto.style.background = col(auto);
