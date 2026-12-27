@@ -1,5 +1,5 @@
 // JOLLY-SCRIPT
-// JOLLY-VERSION: 15
+// JOLLY-VERSION: 16
 // ==UserScript==
 // @name         VGarz FFA Takip
 // @namespace    vgarz-ffa-takip
@@ -554,21 +554,66 @@
     setStatus(spectOn ? 'Oto İzle açık: her el sonunda İzle\'ye basar' : 'Oto İzle kapalı');
     paintChips();
   });
+  const LS_ZXSEL = 'vgarz_ffa_zxsel';
+  let zxPicking = false, zxTimer = null, zxLong = false;
+  function cssPath(el) {
+    const parts = [];
+    for (let i = 0; el && el.nodeType === 1 && i < 5; i++, el = el.parentElement) {
+      if (el.id) { parts.unshift('#' + CSS.escape(el.id)); break; }
+      let t = el.tagName.toLowerCase();
+      const sib = el.parentElement ? Array.from(el.parentElement.children).filter(c => c.tagName === el.tagName) : [];
+      if (sib.length > 1) t += ':nth-of-type(' + (sib.indexOf(el) + 1) + ')';
+      parts.unshift(t);
+    }
+    return parts.join(' > ');
+  }
+  // Otomatik bulunamazsa: önce Z sonra X düğmesine dokunarak gösterilir (dokunuş oyuna gitmez)
+  function pickZX() {
+    if (zxPicking) return;
+    zxPicking = true; goldOn = false; wr(LS_GOLD, false); paintChips();
+    const got = [];
+    const types = ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'touchstart', 'touchend', 'click'];
+    let last = 0;
+    const stop = () => { types.forEach(t => document.removeEventListener(t, handler, true)); zxPicking = false; };
+    function handler(e) {
+      if (panel.contains(e.target)) return;
+      e.stopImmediatePropagation();
+      if (e.cancelable) e.preventDefault();
+      if ((e.type !== 'pointerdown') || Date.now() - last < 500) return;
+      last = Date.now();
+      got.push({ sel: cssPath(e.target), x: e.clientX / innerWidth, y: e.clientY / innerHeight });
+      if (got.length === 1) { setStatus('Şimdi X düğmesine dokun'); return; }
+      const data = JSON.stringify({ z: got[0], x: got[1] });
+      try { localStorage.setItem(LS_ZXSEL, data); } catch (er) {}
+      try { if (window.JollyBridge && JollyBridge.goldSel) JollyBridge.goldSel(data); } catch (er) {}
+      setStatus('Z ve X seçildi. Açmak için GOLD\'a dokun');
+      setTimeout(stop, 600);
+    }
+    types.forEach(t => document.addEventListener(t, handler, { capture: true, passive: false }));
+    setStatus('Önce Z düğmesine dokun');
+    setTimeout(() => { if (zxPicking && got.length < 2) { stop(); setStatus('Seçim iptal (süre doldu)'); } }, 20000);
+  }
+  chipGold.addEventListener('pointerdown', () => { zxLong = false; zxTimer = setTimeout(() => { zxLong = true; pickZX(); }, 700); });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach(t => chipGold.addEventListener(t, () => clearTimeout(zxTimer)));
   chipGold.addEventListener('click', () => {
+    if (zxLong) { zxLong = false; return; }
+    if (zxPicking) return;
     if (viaBridge('gold')) return;
     goldOn = !goldOn; wr(LS_GOLD, goldOn); paintChips();
-    setStatus(goldOn ? 'Oto Z X açık' : 'Oto Z X kapalı');
+    setStatus(goldOn ? 'Oto Gold açık' : 'Oto Gold kapalı');
   });
 
   // ---- Uygulama (sekmeler) için kumanda arayüzü ----
   let lastFollow = 0;
   window.__jollyCtl = {
     get(kind) { return kind === 'gold' ? goldOn : kind === 'play' ? playOn : kind === 'spect' ? spectOn : kind === 'auto' ? auto : false; },
-    set(kind, on) {
+    set(kind, on, selStr) {
       on = !!on;
       if (kind === 'gold') {
+        // başka sekmede gösterilen Z/X seçimi buraya da gelsin
+        if (selStr && selStr.indexOf('"z"') >= 0) { try { localStorage.setItem(LS_ZXSEL, selStr); } catch (e) {} }
         goldOn = on; wr(LS_GOLD, on);
-        setStatus(on ? 'Oto Z X açık' : 'Oto Z X kapalı');
+        setStatus(on ? 'Oto Gold açık' : 'Oto Gold kapalı');
       } else if (kind === 'play') {
         playOn = on; wr(LS_PLAY, on);
         if (on && spectOn) { spectOn = false; wr(LS_SPECT, false); }
@@ -753,23 +798,76 @@
   const PLAY_RETRY_MS = 15000;      // iki Oto Oyna denemesi arası
   let playSeen = 0, lastPlayTry = 0;
 
-  // ---- Oto Z X (GOLD düğmesi): açıkken saniyede 4 kez Z ve X gönderir ----
-  const ZX_EVERY_MS = 250;
-  function pressKey(key, code, num) {
+  // ---- Oto Gold (GOLD düğmesi): açıkken Z ve X BASILI TUTULUR, kapatınca bırakılır ----
+  const ZX_EVERY_MS = 40;           // basılı tuş tekrarı
+  const ZX_REPRESS_MS = 3000;       // oyun basışı düşürürse diye düğmeler bu aralıkla bırakılıp yeniden basılır
+  const ZX_KEYS = [['z', 'KeyZ', 90], ['x', 'KeyX', 88]];
+  let zxDown = false, zxEls = [], zxSince = 0;
+  function zxKey(type, k, repeat) {
     const target = document.querySelector('canvas') || document;
-    ['keydown', 'keyup'].forEach(type => {
-      const e = new KeyboardEvent(type, { key: key, code: code, bubbles: true, cancelable: true });
-      try {
-        Object.defineProperty(e, 'keyCode', { get: () => num });
-        Object.defineProperty(e, 'which', { get: () => num });
-      } catch (x) {}
-      target.dispatchEvent(e);
+    const e = new KeyboardEvent(type, { key: k[0], code: k[1], repeat: repeat, bubbles: true, cancelable: true });
+    try {
+      Object.defineProperty(e, 'keyCode', { get: () => k[2] });
+      Object.defineProperty(e, 'which', { get: () => k[2] });
+    } catch (x) {}
+    target.dispatchEvent(e);
+  }
+  // Ekrandaki Z / X düğmesi: önce elle gösterilen, yoksa üzerinde "Z" / "X" yazan öğe
+  function zxFind(letter) {
+    let saved = null;
+    try { saved = (JSON.parse(localStorage.getItem(LS_ZXSEL)) || {})[letter]; } catch (e) {}
+    let el = null;
+    if (saved) {
+      try { el = document.querySelector(saved.sel); } catch (e) {}
+      if (!el || /^(body|html)$/i.test(el.tagName)) el = document.elementFromPoint(saved.x * innerWidth, saved.y * innerHeight);
+    } else {
+      const label = Array.from(document.querySelectorAll('div, span, b, p, small, button, a, label'))
+        .find(n => !panel.contains(n) && n.children.length === 0 && (n.textContent || '').trim().toUpperCase() === letter.toUpperCase() && visible(n));
+      if (label) el = (label.parentElement && label.parentElement.querySelector('img, svg, i')) || label;
+    }
+    return el && !panel.contains(el) ? el : null;
+  }
+  function zxTouch(down) {
+    const hasTouch = 'ontouchstart' in window;
+    const list = zxEls.map((el, n) => {
+      const r = el.getBoundingClientRect();
+      const x = r.left + r.width / 2, y = r.top + r.height / 2;
+      let touch = null;
+      try { touch = new Touch({ identifier: 101 + n, target: el, clientX: x, clientY: y, pageX: x + scrollX, pageY: y + scrollY }); } catch (e) {}
+      return { el: el, x: x, y: y, id: 101 + n, touch: touch };
+    });
+    list.forEach((b, n) => {
+      const base = { bubbles: true, cancelable: true, clientX: b.x, clientY: b.y, view: window };
+      const send = ev => { try { b.el.dispatchEvent(ev); } catch (e) {} };
+      try { send(new PointerEvent(down ? 'pointerdown' : 'pointerup', Object.assign({ pointerId: b.id, pointerType: hasTouch ? 'touch' : 'mouse', isPrimary: n === 0, buttons: down ? 1 : 0 }, base))); } catch (e) {}
+      if (hasTouch && b.touch) {
+        const all = (down ? list.slice(0, n + 1) : list.slice(n + 1)).map(o => o.touch).filter(Boolean);
+        try { send(new TouchEvent(down ? 'touchstart' : 'touchend', { bubbles: true, cancelable: true, touches: all, targetTouches: all, changedTouches: [b.touch] })); } catch (e) {}
+      } else {
+        send(new MouseEvent(down ? 'mousedown' : 'mouseup', Object.assign({ buttons: down ? 1 : 0 }, base)));
+      }
     });
   }
+  function zxPress() {
+    zxEls = ['z', 'x'].map(zxFind).filter(Boolean);
+    zxTouch(true);
+    zxSince = Date.now();
+  }
   setInterval(() => {
-    if (!goldOn) return;
-    pressKey('z', 'KeyZ', 90);
-    pressKey('x', 'KeyX', 88);
+    if (goldOn && !zxDown) {
+      zxDown = true;
+      ZX_KEYS.forEach(k => zxKey('keydown', k, false));
+      zxPress();
+      setStatus(zxEls.length === 2 ? 'Oto Gold: Z X basılı' : 'Oto Gold: Z X tuşu basılı. Akmıyorsa GOLD\'a uzun bas');
+    } else if (goldOn) {
+      ZX_KEYS.forEach(k => zxKey('keydown', k, true));
+      if (Date.now() - zxSince >= ZX_REPRESS_MS) { zxTouch(false); zxPress(); }
+    } else if (zxDown) {
+      zxDown = false;
+      ZX_KEYS.forEach(k => zxKey('keyup', k, false));
+      zxTouch(false);
+      zxEls = [];
+    }
   }, ZX_EVERY_MS);
 
   setInterval(() => {
