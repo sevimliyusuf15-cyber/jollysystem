@@ -1,5 +1,5 @@
 // JOLLY-SCRIPT
-// JOLLY-VERSION: 14
+// JOLLY-VERSION: 15
 // ==UserScript==
 // @name         VGarz FFA Takip
 // @namespace    vgarz-ffa-takip
@@ -469,13 +469,12 @@
     '#ffa-panel.ffa-min>:first-child{margin-bottom:0 !important;gap:10px;}';
   document.head.appendChild(styleEl);
   // Anahtarlar (hepsi varsayılan KAPALI): GEÇİŞ, GOLD, OYNA
-  const LS_GOLD = 'vgarz_ffa_gold', LS_PLAY = 'vgarz_ffa_play', LS_GOLDSEL = 'vgarz_ffa_goldsel';
+  const LS_GOLD = 'vgarz_ffa_zx', LS_PLAY = 'vgarz_ffa_play';
   const rd = k => { try { return localStorage.getItem(k) === '1'; } catch (e) { return false; } };
   const wr = (k, v) => { try { localStorage.setItem(k, v ? '1' : '0'); } catch (e) {} };
   const LS_SPECT = 'vgarz_ffa_spect';
   let auto = rd(LS_AUTO), goldOn = rd(LS_GOLD), playOn = rd(LS_PLAY), spectOn = false;
   if (playOn && spectOn) { spectOn = false; wr(LS_SPECT, false); }
-  let picking = false, pickTimer = null, longFired = false;
 
   const chips = document.createElement('div');
   chips.style.cssText = 'display:flex;flex-wrap:wrap;gap:4px;margin:3px 0 6px;';
@@ -502,52 +501,9 @@
     paint(chipAuto, col(auto));
     paint(chipPlay, col(playOn));
     paint(chipSpect, col(spectOn));
-    paint(chipGold, picking ? ORANGE : col(goldOn));
+    paint(chipGold, col(goldOn));
   }
 
-  function readGoldSel() { try { return JSON.parse(localStorage.getItem(LS_GOLDSEL)); } catch (e) { return null; } }
-  function cssPath(el) {
-    const parts = [];
-    for (let i = 0; el && el.nodeType === 1 && i < 5; i++, el = el.parentElement) {
-      if (el.id) { parts.unshift('#' + CSS.escape(el.id)); break; }
-      let s = el.tagName.toLowerCase();
-      const cls = ((el.className && el.className.toString) ? el.className.toString() : '').split(/\s+/).filter(Boolean).slice(0, 2);
-      if (cls.length) s += '.' + cls.map(c => CSS.escape(c)).join('.');
-      const sib = el.parentElement ? Array.from(el.parentElement.children).filter(c => c.tagName === el.tagName) : [];
-      if (sib.length > 1) s += ':nth-of-type(' + (sib.indexOf(el) + 1) + ')';
-      parts.unshift(s);
-    }
-    return parts.join(' > ');
-  }
-  function xyOf(e) {
-    const t = (e.changedTouches && e.changedTouches[0]) || (e.touches && e.touches[0]) || e;
-    return { x: t.clientX || 0, y: t.clientY || 0 };
-  }
-  // Oyundaki Gold butonunu seçtirir: dokunuşu yutar, butona BASMAZ, sadece hangisi olduğunu kaydeder
-  function startPick() {
-    if (picking) return;
-    picking = true; goldOn = false; wr(LS_GOLD, false); paintChips();
-    setStatus('Oyundaki GOLD butonuna dokun (basmaz, sadece seçer)');
-    const types = ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'touchstart', 'touchend', 'click'];
-    let done = false;
-    const stopAll = () => { types.forEach(t => document.removeEventListener(t, handler, true)); picking = false; paintChips(); };
-    function handler(e) {
-      if (panel.contains(e.target)) return;
-      e.stopImmediatePropagation();
-      if (e.cancelable) e.preventDefault();
-      if (done) return;
-      done = true;
-      const xy = xyOf(e);
-      try {
-        localStorage.setItem(LS_GOLDSEL, JSON.stringify({ sel: cssPath(e.target), x: xy.x / innerWidth, y: xy.y / innerHeight }));
-        try { if (window.JollyBridge && JollyBridge.goldSel) JollyBridge.goldSel(localStorage.getItem(LS_GOLDSEL)); } catch (e2) {}
-        setStatus('Gold butonu seçildi (' + e.target.tagName.toLowerCase() + '). Açmak için GOLD\'a dokun');
-      } catch (er) { setStatus('Seçim kaydedilemedi'); }
-      setTimeout(stopAll, 700);
-    }
-    types.forEach(t => document.addEventListener(t, handler, { capture: true, passive: false }));
-    setTimeout(() => { if (!done) { done = true; stopAll(); setStatus('Seçim iptal (süre doldu)'); } }, 20000);
-  }
   // Gerçek bir dokunuşun ürettiği olay dizisinin aynısı (pointer + touch + mouse + click)
   function fireAt(el, x, y) {
     const base = { bubbles: true, cancelable: true, clientX: x, clientY: y, view: window };
@@ -579,23 +535,6 @@
     const top = document.elementFromPoint(Math.min(innerWidth - 1, Math.max(0, r.left + r.width / 2)), Math.min(innerHeight - 1, Math.max(0, r.top + r.height / 2)));
     return !!top && (top === el || el.contains(top) || top.contains(el));
   }
-  function pressGold() {
-    const t = readGoldSel();
-    if (!t) return false;
-    let el = null;
-    try { el = document.querySelector(t.sel); } catch (e) {}
-    let x = t.x * innerWidth, y = t.y * innerHeight;
-    if (el && visible(el) && !/^(canvas|body|html)$/i.test(el.tagName)) {
-      const r = el.getBoundingClientRect();
-      x = r.left + r.width / 2; y = r.top + r.height / 2;
-    } else {
-      el = document.elementFromPoint(x, y);
-    }
-    if (!el || panel.contains(el)) return false;
-    fireAt(el, x, y);
-    return true;
-  }
-
   // Uygulamada birden fazla sekme varsa dokunuş "hangi hesaplarda?" penceresini açar
   function viaBridge(kind) {
     try { if (window.JollyBridge && JollyBridge.tabCount() > 1) { JollyBridge.pick(kind); return true; } } catch (e) {}
@@ -615,28 +554,21 @@
     setStatus(spectOn ? 'Oto İzle açık: her el sonunda İzle\'ye basar' : 'Oto İzle kapalı');
     paintChips();
   });
-  chipGold.addEventListener('pointerdown', () => { longFired = false; pickTimer = setTimeout(() => { longFired = true; startPick(); }, 700); });
-  ['pointerup', 'pointerleave', 'pointercancel'].forEach(t => chipGold.addEventListener(t, () => clearTimeout(pickTimer)));
   chipGold.addEventListener('click', () => {
-    if (longFired) { longFired = false; return; }
-    if (picking) return;
     if (viaBridge('gold')) return;
-    if (!readGoldSel()) { startPick(); return; }   // ilk kullanımda Gold butonunu seçtir
     goldOn = !goldOn; wr(LS_GOLD, goldOn); paintChips();
-    setStatus(goldOn ? 'Oto Gold açık' : 'Oto Gold kapalı');
+    setStatus(goldOn ? 'Oto Z X açık' : 'Oto Z X kapalı');
   });
 
   // ---- Uygulama (sekmeler) için kumanda arayüzü ----
   let lastFollow = 0;
   window.__jollyCtl = {
     get(kind) { return kind === 'gold' ? goldOn : kind === 'play' ? playOn : kind === 'spect' ? spectOn : kind === 'auto' ? auto : false; },
-    set(kind, on, selStr) {
+    set(kind, on) {
       on = !!on;
       if (kind === 'gold') {
-        if (!readGoldSel() && selStr) { try { localStorage.setItem(LS_GOLDSEL, selStr); } catch (e) {} }
-        if (on && !readGoldSel()) return 'nosel';
         goldOn = on; wr(LS_GOLD, on);
-        setStatus(on ? 'Oto Gold açık' : 'Oto Gold kapalı');
+        setStatus(on ? 'Oto Z X açık' : 'Oto Z X kapalı');
       } else if (kind === 'play') {
         playOn = on; wr(LS_PLAY, on);
         if (on && spectOn) { spectOn = false; wr(LS_SPECT, false); }
@@ -672,7 +604,6 @@
       return ok ? 'join' : 'fail';
     }
   };
-  try { if (window.JollyBridge && JollyBridge.goldSel && readGoldSel()) JollyBridge.goldSel(localStorage.getItem(LS_GOLDSEL)); } catch (e) {}
   paintChips();
   const info = document.createElement('div');
   info.style.cssText = 'font-size:10px;color:#8a93a6;margin-bottom:3px;word-break:break-word;';
@@ -818,22 +749,28 @@
   setInterval(closeRanking, 1500);
 
   // ---- Oto Gold ve Oto Oyna döngüleri ----
-  const GOLD_EVERY_MS = 10000;      // Gold kaç ms'de bir basılsın
-  const GOLD_MAX_PER_HOUR = 400;    // saatte en fazla kaç basış (takılma koruması)
   const PLAY_WAIT_MS = 5000;        // Oyna butonu bu kadar süre ekranda kalırsa bas
   const PLAY_RETRY_MS = 15000;      // iki Oto Oyna denemesi arası
-  let goldTimes = [], playSeen = 0, lastPlayTry = 0;
+  let playSeen = 0, lastPlayTry = 0;
 
+  // ---- Oto Z X (GOLD düğmesi): açıkken saniyede 4 kez Z ve X gönderir ----
+  const ZX_EVERY_MS = 250;
+  function pressKey(key, code, num) {
+    const target = document.querySelector('canvas') || document;
+    ['keydown', 'keyup'].forEach(type => {
+      const e = new KeyboardEvent(type, { key: key, code: code, bubbles: true, cancelable: true });
+      try {
+        Object.defineProperty(e, 'keyCode', { get: () => num });
+        Object.defineProperty(e, 'which', { get: () => num });
+      } catch (x) {}
+      target.dispatchEvent(e);
+    });
+  }
   setInterval(() => {
     if (!goldOn) return;
-    const pb = findPlay();
-    if (pb && shown(pb)) return;                   // menüdeyken Gold'a basma
-    const now = Date.now();
-    goldTimes = goldTimes.filter(t => now - t < 3600000);
-    if (goldTimes.length >= GOLD_MAX_PER_HOUR) { setStatus('Gold: saatlik sınıra ulaşıldı'); return; }
-    if (pressGold()) { goldTimes.push(now); setStatus('Oto Gold: basıldı'); }
-    else setStatus('Oto Gold: buton bulunamadı, GOLD\'a uzun basıp yeniden seç');
-  }, GOLD_EVERY_MS);
+    pressKey('z', 'KeyZ', 90);
+    pressKey('x', 'KeyX', 88);
+  }, ZX_EVERY_MS);
 
   setInterval(() => {
     if (!playOn && !spectOn) { playSeen = 0; return; }
