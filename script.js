@@ -1,5 +1,5 @@
 // JOLLY-SCRIPT
-// JOLLY-VERSION: 21
+// JOLLY-VERSION: 22
 // ==UserScript==
 // @name         VGarz FFA Takip
 // @namespace    vgarz-ffa-takip
@@ -816,8 +816,9 @@
 
   // ---- Oto Gold (GOLD düğmesi): açıkken Z ve X BASILI TUTULUR, kapatınca bırakılır ----
   const ZX_EVERY_MS = 40;           // basılı tuş tekrarı
+  const ZX_REFRESH_MS = 2000;       // ne olursa olsun bu aralıkla yeniden bas (bırak-bas aynı anda, boşluk olmaz)
   const ZX_KEYS = [['z', 'KeyZ', 90], ['x', 'KeyX', 88]];
-  let zxDown = false, zxEls = [], zxSince = 0, zxStale = false, zxMenu = false, zxTicks = 0;
+  let zxDown = false, zxEls = [], zxSince = 0, zxStale = false, zxMenu = false, zxTicks = 0, zxServer = '', zxBurst = [];
   const zxMark = () => { zxStale = true; };
   // Ekrana gerçek parmak/fare değip kalkınca oyun basışı bırakabiliyor: hemen yeniden bas
   ['touchend', 'touchcancel', 'mouseup'].forEach(t => document.addEventListener(t, e => {
@@ -837,10 +838,18 @@
   // Ekrandaki Z / X düğmesi: önce elle gösterilen, sonra "Z"/"X" yazan öğe, en son bilinen ekran yeri
   const ZX_SPOT = { z: [0.042, 0.515], x: [0.171, 0.515] };
   function zxCenter(el) { const r = el.getBoundingClientRect(); return { el: el, x: r.left + r.width / 2, y: r.top + r.height / 2 }; }
+  // Menü açık mı: açıkken ekranda o noktada sunucu listesi / İzle butonu var, onlara basılmaz
+  function zxInMenu() {
+    const pb = findPlay();
+    if (pb && shown(pb)) return true;
+    const gm = document.querySelector('#gamemode');
+    return !!(gm && shown(gm));
+  }
   function zxAt(fx, fy) {
+    if (zxInMenu()) return null;
     const x = fx * innerWidth, y = fy * innerHeight;
     const el = document.elementFromPoint(x, y);
-    if (!el || panel.contains(el) || /^(body|html)$/i.test(el.tagName)) return null;
+    if (!el || panel.contains(el) || /^(body|html|select|option|input|textarea|a)$/i.test(el.tagName) || /spectate|gamemode|play|skin/i.test(el.id || '')) return null;
     return { el: el, x: x, y: y };                 // canvas ise de dokunuş tam düğmenin üstüne gider
   }
   function zxFind(letter) {
@@ -895,14 +904,17 @@
       setStatus(!('ontouchstart' in window) ? 'Oto Gold: Z X basılı' : zxEls.length === 2 ? 'Oto Gold basılı: ' + zxEls.map(zxName).join(' ') : 'Oto Gold: Z X tuşu basılı. Akmıyorsa GOLD\'a uzun bas');
     } else if (goldOn) {
       ZX_KEYS.forEach(k => zxKey('keydown', k, true));
-      if (++zxTicks % 5 === 0) {                                 // menü kontrolü 200 ms'de bir (kasmasın)
-        const pb = findPlay();
-        const menu = !!(pb && shown(pb));
-        if (zxMenu && !menu) zxStale = true;                     // yeni oyuna girince anında
-        zxMenu = menu;
+      if (++zxTicks % 5 === 0) {                                 // 200 ms'de bir (kasmasın)
+        const menu = zxInMenu();
+        const server = window.__jollyCtl ? window.__jollyCtl.state().split('|')[0] : '';
+        // yeni oyuna / FFA'ya girince: hemen, sonra oyun yüklenirken iki kez daha bas
+        if ((zxMenu && !menu) || server !== zxServer) zxBurst = [0, 700, 1600].map(ms => Date.now() + ms);
+        zxMenu = menu; zxServer = server;
       }
+      if (zxBurst.length && Date.now() >= zxBurst[0]) { zxBurst.shift(); zxStale = true; }
       const age = Date.now() - zxSince;
-      const lost = zxEls.length < 2 ? ('ontouchstart' in window) && age >= 1000 : zxEls.some(b => !b.el.isConnected);
+      const lost = zxEls.length < 2 ? ('ontouchstart' in window) && age >= 500 : zxEls.some(b => !b.el.isConnected);
+      if (age >= ZX_REFRESH_MS) zxStale = true;
       if (zxStale || lost) {                                   // sorun yoksa hiç bırakma
         zxTouch(false); zxPress();
         // yeni oyuna girince klavye yolu da baştan basılsın
