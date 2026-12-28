@@ -1,5 +1,5 @@
 // JOLLY-SCRIPT
-// JOLLY-VERSION: 19
+// JOLLY-VERSION: 20
 // ==UserScript==
 // @name         VGarz FFA Takip
 // @namespace    vgarz-ffa-takip
@@ -817,7 +817,7 @@
   // ---- Oto Gold (GOLD düğmesi): açıkken Z ve X BASILI TUTULUR, kapatınca bırakılır ----
   const ZX_EVERY_MS = 40;           // basılı tuş tekrarı
   const ZX_KEYS = [['z', 'KeyZ', 90], ['x', 'KeyX', 88]];
-  let zxDown = false, zxEls = [], zxSince = 0, zxStale = false, zxMenu = false;
+  let zxDown = false, zxEls = [], zxSince = 0, zxStale = false, zxMenu = false, zxTicks = 0;
   const zxMark = () => { zxStale = true; };
   // Ekrana gerçek parmak/fare değip kalkınca oyun basışı bırakabiliyor: hemen yeniden bas
   ['touchend', 'touchcancel', 'mouseup'].forEach(t => document.addEventListener(t, e => {
@@ -852,10 +852,11 @@
       if (el && !/^(body|html|canvas)$/i.test(el.tagName) && visible(el)) return zxCenter(el);
       return zxAt(saved.x, saved.y);
     }
+    const spot = zxAt(ZX_SPOT[letter][0], ZX_SPOT[letter][1]);
+    if (spot) return spot;
     const label = Array.from(document.querySelectorAll('div, span, b, p, small, button, a, label'))
       .find(n => !panel.contains(n) && n.children.length === 0 && (n.textContent || '').trim().toUpperCase() === letter.toUpperCase() && visible(n));
-    if (label) return zxCenter((label.parentElement && label.parentElement.querySelector('img, svg, i')) || label);
-    return zxAt(ZX_SPOT[letter][0], ZX_SPOT[letter][1]);
+    return label ? zxCenter((label.parentElement && label.parentElement.querySelector('img, svg, i')) || label) : null;
   }
   const zxName = b => b.el.tagName.toLowerCase() + (b.el.id ? '#' + b.el.id : '');
   function zxTouch(down) {
@@ -872,7 +873,7 @@
       try { send(new PointerEvent(down ? 'pointerdown' : 'pointerup', Object.assign({ pointerId: b.id, pointerType: hasTouch ? 'touch' : 'mouse', isPrimary: n === 0, buttons: down ? 1 : 0 }, base))); } catch (e) {}
       if (hasTouch && b.touch) {
         const all = (down ? list.slice(0, n + 1) : list.slice(n + 1)).map(o => o.touch).filter(Boolean);
-        try { send(new TouchEvent(down ? 'touchstart' : 'touchend', { bubbles: true, cancelable: true, touches: all, targetTouches: all, changedTouches: [b.touch] })); } catch (e) {}
+        try { send(new TouchEvent(down ? 'touchstart' : 'touchend', { bubbles: true, cancelable: true, touches: all, targetTouches: down ? [b.touch] : [], changedTouches: [b.touch] })); } catch (e) {}
       } else {
         send(new MouseEvent(down ? 'mousedown' : 'mouseup', Object.assign({ buttons: down ? 1 : 0 }, base)));
       }
@@ -889,20 +890,22 @@
     if (goldOn && !zxDown) {
       zxDown = true;
       zxPress();
-      if (zxEls.length < 2) ZX_KEYS.forEach(k => zxKey('keydown', k, false));
+      ZX_KEYS.forEach(k => zxKey('keydown', k, false));
       setStatus(zxEls.length === 2 ? 'Oto Gold basılı: ' + zxEls.map(zxName).join(' ') : 'Oto Gold: Z X tuşu basılı. Akmıyorsa GOLD\'a uzun bas');
     } else if (goldOn) {
-      if (zxEls.length < 2) ZX_KEYS.forEach(k => zxKey('keydown', k, true));
-      const pb = findPlay();
-      const menu = !!(pb && shown(pb));
-      if (zxMenu && !menu) zxStale = true;                       // yeniden doğunca
-      zxMenu = menu;
+      ZX_KEYS.forEach(k => zxKey('keydown', k, true));
+      if (++zxTicks % 5 === 0) {                                 // menü kontrolü 200 ms'de bir (kasmasın)
+        const pb = findPlay();
+        const menu = !!(pb && shown(pb));
+        if (zxMenu && !menu) zxStale = true;                     // yeni oyuna girince anında
+        zxMenu = menu;
+      }
       const age = Date.now() - zxSince;
       const lost = zxEls.length < 2 ? age >= 1000 : zxEls.some(b => !b.el.isConnected);
       if (zxStale || lost) {                                   // sorun yoksa hiç bırakma
         zxTouch(false); zxPress();
         // yeni oyuna girince klavye yolu da baştan basılsın
-        if (zxEls.length < 2) ZX_KEYS.forEach(k => { zxKey('keyup', k, false); zxKey('keydown', k, false); });
+        ZX_KEYS.forEach(k => { zxKey('keyup', k, false); zxKey('keydown', k, false); });
       }
     } else if (zxDown) {
       zxDown = false;
