@@ -1,5 +1,5 @@
 // JOLLY-SCRIPT
-// JOLLY-VERSION: 17
+// JOLLY-VERSION: 18
 // ==UserScript==
 // @name         VGarz FFA Takip
 // @namespace    vgarz-ffa-takip
@@ -800,7 +800,6 @@
 
   // ---- Oto Gold (GOLD düğmesi): açıkken Z ve X BASILI TUTULUR, kapatınca bırakılır ----
   const ZX_EVERY_MS = 40;           // basılı tuş tekrarı
-  const ZX_SAFETY_MS = 10000;       // yedek: her şey yolunda görünse de bu aralıkla yeniden bas
   const ZX_KEYS = [['z', 'KeyZ', 90], ['x', 'KeyX', 88]];
   let zxDown = false, zxEls = [], zxSince = 0, zxStale = false, zxMenu = false;
   const zxMark = () => { zxStale = true; };
@@ -876,7 +875,7 @@
       zxMenu = menu;
       const age = Date.now() - zxSince;
       const lost = zxEls.length < 2 ? age >= 1000 : zxEls.some(el => !el.isConnected);
-      if (zxStale || lost || age >= ZX_SAFETY_MS) { zxTouch(false); zxPress(); }
+      if (zxStale || lost) { zxTouch(false); zxPress(); }     // sorun yoksa hiç bırakma
     } else if (zxDown) {
       zxDown = false;
       ZX_KEYS.forEach(k => zxKey('keyup', k, false));
