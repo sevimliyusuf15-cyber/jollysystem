@@ -1,5 +1,5 @@
 // JOLLY-SCRIPT
-// JOLLY-VERSION: 20
+// JOLLY-VERSION: 21
 // ==UserScript==
 // @name         VGarz FFA Takip
 // @namespace    vgarz-ffa-takip
@@ -852,6 +852,7 @@
       if (el && !/^(body|html|canvas)$/i.test(el.tagName) && visible(el)) return zxCenter(el);
       return zxAt(saved.x, saved.y);
     }
+    if (!('ontouchstart' in window)) return null;   // PC: ekran düğmesi aranmaz, klavyeden Z X basılı tutulur
     const spot = zxAt(ZX_SPOT[letter][0], ZX_SPOT[letter][1]);
     if (spot) return spot;
     const label = Array.from(document.querySelectorAll('div, span, b, p, small, button, a, label'))
@@ -891,7 +892,7 @@
       zxDown = true;
       zxPress();
       ZX_KEYS.forEach(k => zxKey('keydown', k, false));
-      setStatus(zxEls.length === 2 ? 'Oto Gold basılı: ' + zxEls.map(zxName).join(' ') : 'Oto Gold: Z X tuşu basılı. Akmıyorsa GOLD\'a uzun bas');
+      setStatus(!('ontouchstart' in window) ? 'Oto Gold: Z X basılı' : zxEls.length === 2 ? 'Oto Gold basılı: ' + zxEls.map(zxName).join(' ') : 'Oto Gold: Z X tuşu basılı. Akmıyorsa GOLD\'a uzun bas');
     } else if (goldOn) {
       ZX_KEYS.forEach(k => zxKey('keydown', k, true));
       if (++zxTicks % 5 === 0) {                                 // menü kontrolü 200 ms'de bir (kasmasın)
@@ -901,7 +902,7 @@
         zxMenu = menu;
       }
       const age = Date.now() - zxSince;
-      const lost = zxEls.length < 2 ? age >= 1000 : zxEls.some(b => !b.el.isConnected);
+      const lost = zxEls.length < 2 ? ('ontouchstart' in window) && age >= 1000 : zxEls.some(b => !b.el.isConnected);
       if (zxStale || lost) {                                   // sorun yoksa hiç bırakma
         zxTouch(false); zxPress();
         // yeni oyuna girince klavye yolu da baştan basılsın
