@@ -1,5 +1,5 @@
 // JOLLY-SCRIPT
-// JOLLY-VERSION: 18
+// JOLLY-VERSION: 19
 // ==UserScript==
 // @name         VGarz FFA Takip
 // @namespace    vgarz-ffa-takip
@@ -604,7 +604,18 @@
   });
 
   // ---- Uygulama (sekmeler) için kumanda arayüzü ----
-  let lastFollow = 0;
+  let lastFollow = 0, lastName = '';
+  function pressEsc() {
+    const target = document.querySelector('canvas') || document;
+    ['keydown', 'keyup'].forEach(type => {
+      const e = new KeyboardEvent(type, { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true });
+      try {
+        Object.defineProperty(e, 'keyCode', { get: () => 27 });
+        Object.defineProperty(e, 'which', { get: () => 27 });
+      } catch (x) {}
+      target.dispatchEvent(e);
+    });
+  }
   window.__jollyCtl = {
     get(kind) { return kind === 'gold' ? goldOn : kind === 'play' ? playOn : kind === 'spect' ? spectOn : kind === 'auto' ? auto : false; },
     set(kind, on, selStr) {
@@ -629,24 +640,29 @@
       let name = '';
       document.querySelectorAll('select').forEach(sel => {
         if (name) return;
-        const has = Array.from(sel.options).some(o => /^(FFA|WUN|EKP|EKIP|TURNUVA|ALAN|BOMB)/i.test((o.textContent || '').trim()));
+        const has = Array.from(sel.options).some(o => /^(FFA|CFFA|GSZ|VS-|WUN|EKP|EKIP|TURNUVA|ALAN|BOMB)/i.test((o.textContent || '').trim()));
         const o = sel.options[sel.selectedIndex];
         if (has && o) name = (o.textContent || '').trim().toUpperCase();
       });
       const pb = findPlay();
       return name + '|' + ((pb && shown(pb)) ? '0' : '1');
     },
-    // Takipçi hesap: menüdeyse ana hesabın sunucusunu seçip Oyna'ya basar
+    // Takipçi hesap: ana hesap başka sunucudaysa oyundan çıkar (Esc) ve o sunucuya girer
     follow(name) {
       if (!name) return 'no';
       if (findFeeDialog()) return 'fee';
       const pb = findPlay();
-      if (!(pb && shown(pb))) return 'ingame';
-      if (Date.now() - lastFollow < 15000) return 'wait';
+      const menu = !!(pb && shown(pb));
+      const cur = this.state().split('|')[0];
+      if (!menu && (!cur || cur === name)) return 'ingame';
+      if (name === lastName && Date.now() - lastFollow < 6000) return 'wait';
+      lastName = name;
       lastFollow = Date.now();
-      const ok = join(name);
       setStatus('Takip: ' + name);
-      return ok ? 'join' : 'fail';
+      if (menu) return join(name) ? 'join' : 'fail';
+      pressEsc();
+      setTimeout(() => join(name), 800);
+      return 'leave';
     }
   };
   paintChips();
@@ -818,26 +834,34 @@
     } catch (x) {}
     target.dispatchEvent(e);
   }
-  // Ekrandaki Z / X düğmesi: önce elle gösterilen, yoksa üzerinde "Z" / "X" yazan öğe
+  // Ekrandaki Z / X düğmesi: önce elle gösterilen, sonra "Z"/"X" yazan öğe, en son bilinen ekran yeri
+  const ZX_SPOT = { z: [0.042, 0.515], x: [0.171, 0.515] };
+  function zxCenter(el) { const r = el.getBoundingClientRect(); return { el: el, x: r.left + r.width / 2, y: r.top + r.height / 2 }; }
+  function zxAt(fx, fy) {
+    const x = fx * innerWidth, y = fy * innerHeight;
+    const el = document.elementFromPoint(x, y);
+    if (!el || panel.contains(el) || /^(body|html)$/i.test(el.tagName)) return null;
+    return { el: el, x: x, y: y };                 // canvas ise de dokunuş tam düğmenin üstüne gider
+  }
   function zxFind(letter) {
     let saved = null;
     try { saved = (JSON.parse(localStorage.getItem(LS_ZXSEL)) || {})[letter]; } catch (e) {}
-    let el = null;
     if (saved) {
+      let el = null;
       try { el = document.querySelector(saved.sel); } catch (e) {}
-      if (!el || /^(body|html)$/i.test(el.tagName)) el = document.elementFromPoint(saved.x * innerWidth, saved.y * innerHeight);
-    } else {
-      const label = Array.from(document.querySelectorAll('div, span, b, p, small, button, a, label'))
-        .find(n => !panel.contains(n) && n.children.length === 0 && (n.textContent || '').trim().toUpperCase() === letter.toUpperCase() && visible(n));
-      if (label) el = (label.parentElement && label.parentElement.querySelector('img, svg, i')) || label;
+      if (el && !/^(body|html|canvas)$/i.test(el.tagName) && visible(el)) return zxCenter(el);
+      return zxAt(saved.x, saved.y);
     }
-    return el && !panel.contains(el) ? el : null;
+    const label = Array.from(document.querySelectorAll('div, span, b, p, small, button, a, label'))
+      .find(n => !panel.contains(n) && n.children.length === 0 && (n.textContent || '').trim().toUpperCase() === letter.toUpperCase() && visible(n));
+    if (label) return zxCenter((label.parentElement && label.parentElement.querySelector('img, svg, i')) || label);
+    return zxAt(ZX_SPOT[letter][0], ZX_SPOT[letter][1]);
   }
+  const zxName = b => b.el.tagName.toLowerCase() + (b.el.id ? '#' + b.el.id : '');
   function zxTouch(down) {
     const hasTouch = 'ontouchstart' in window;
-    const list = zxEls.map((el, n) => {
-      const r = el.getBoundingClientRect();
-      const x = r.left + r.width / 2, y = r.top + r.height / 2;
+    const list = zxEls.map((t, n) => {
+      const el = t.el, x = t.x, y = t.y;
       let touch = null;
       try { touch = new Touch({ identifier: 101 + n, target: el, clientX: x, clientY: y, pageX: x + scrollX, pageY: y + scrollY }); } catch (e) {}
       return { el: el, x: x, y: y, id: 101 + n, touch: touch };
@@ -866,7 +890,7 @@
       zxDown = true;
       zxPress();
       if (zxEls.length < 2) ZX_KEYS.forEach(k => zxKey('keydown', k, false));
-      setStatus(zxEls.length === 2 ? 'Oto Gold: Z X basılı' : 'Oto Gold: Z X tuşu basılı. Akmıyorsa GOLD\'a uzun bas');
+      setStatus(zxEls.length === 2 ? 'Oto Gold basılı: ' + zxEls.map(zxName).join(' ') : 'Oto Gold: Z X tuşu basılı. Akmıyorsa GOLD\'a uzun bas');
     } else if (goldOn) {
       if (zxEls.length < 2) ZX_KEYS.forEach(k => zxKey('keydown', k, true));
       const pb = findPlay();
@@ -874,8 +898,12 @@
       if (zxMenu && !menu) zxStale = true;                       // yeniden doğunca
       zxMenu = menu;
       const age = Date.now() - zxSince;
-      const lost = zxEls.length < 2 ? age >= 1000 : zxEls.some(el => !el.isConnected);
-      if (zxStale || lost) { zxTouch(false); zxPress(); }     // sorun yoksa hiç bırakma
+      const lost = zxEls.length < 2 ? age >= 1000 : zxEls.some(b => !b.el.isConnected);
+      if (zxStale || lost) {                                   // sorun yoksa hiç bırakma
+        zxTouch(false); zxPress();
+        // yeni oyuna girince klavye yolu da baştan basılsın
+        if (zxEls.length < 2) ZX_KEYS.forEach(k => { zxKey('keyup', k, false); zxKey('keydown', k, false); });
+      }
     } else if (zxDown) {
       zxDown = false;
       ZX_KEYS.forEach(k => zxKey('keyup', k, false));
