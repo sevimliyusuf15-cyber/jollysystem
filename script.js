@@ -1,5 +1,5 @@
 // JOLLY-SCRIPT
-// JOLLY-VERSION: 16
+// JOLLY-VERSION: 17
 // ==UserScript==
 // @name         VGarz FFA Takip
 // @namespace    vgarz-ffa-takip
@@ -800,9 +800,16 @@
 
   // ---- Oto Gold (GOLD düğmesi): açıkken Z ve X BASILI TUTULUR, kapatınca bırakılır ----
   const ZX_EVERY_MS = 40;           // basılı tuş tekrarı
-  const ZX_REPRESS_MS = 3000;       // oyun basışı düşürürse diye düğmeler bu aralıkla bırakılıp yeniden basılır
+  const ZX_SAFETY_MS = 10000;       // yedek: her şey yolunda görünse de bu aralıkla yeniden bas
   const ZX_KEYS = [['z', 'KeyZ', 90], ['x', 'KeyX', 88]];
-  let zxDown = false, zxEls = [], zxSince = 0;
+  let zxDown = false, zxEls = [], zxSince = 0, zxStale = false, zxMenu = false;
+  const zxMark = () => { zxStale = true; };
+  // Ekrana gerçek parmak/fare değip kalkınca oyun basışı bırakabiliyor: hemen yeniden bas
+  ['touchend', 'touchcancel', 'mouseup'].forEach(t => document.addEventListener(t, e => {
+    if (e.isTrusted && !panel.contains(e.target)) setTimeout(zxMark, 100);
+  }, { capture: true, passive: true }));
+  document.addEventListener('visibilitychange', zxMark);
+  window.addEventListener('focus', zxMark);
   function zxKey(type, k, repeat) {
     const target = document.querySelector('canvas') || document;
     const e = new KeyboardEvent(type, { key: k[0], code: k[1], repeat: repeat, bubbles: true, cancelable: true });
@@ -852,16 +859,24 @@
     zxEls = ['z', 'x'].map(zxFind).filter(Boolean);
     zxTouch(true);
     zxSince = Date.now();
+    zxStale = false;
   }
+  // Ekran düğmeleri bulunduysa sadece onlar basılı tutulur; klavye tekrarı yalnız yedek yol (ikisi birden tıkıyordu)
   setInterval(() => {
     if (goldOn && !zxDown) {
       zxDown = true;
-      ZX_KEYS.forEach(k => zxKey('keydown', k, false));
       zxPress();
+      if (zxEls.length < 2) ZX_KEYS.forEach(k => zxKey('keydown', k, false));
       setStatus(zxEls.length === 2 ? 'Oto Gold: Z X basılı' : 'Oto Gold: Z X tuşu basılı. Akmıyorsa GOLD\'a uzun bas');
     } else if (goldOn) {
-      ZX_KEYS.forEach(k => zxKey('keydown', k, true));
-      if (Date.now() - zxSince >= ZX_REPRESS_MS) { zxTouch(false); zxPress(); }
+      if (zxEls.length < 2) ZX_KEYS.forEach(k => zxKey('keydown', k, true));
+      const pb = findPlay();
+      const menu = !!(pb && shown(pb));
+      if (zxMenu && !menu) zxStale = true;                       // yeniden doğunca
+      zxMenu = menu;
+      const age = Date.now() - zxSince;
+      const lost = zxEls.length < 2 ? age >= 1000 : zxEls.some(el => !el.isConnected);
+      if (zxStale || lost || age >= ZX_SAFETY_MS) { zxTouch(false); zxPress(); }
     } else if (zxDown) {
       zxDown = false;
       ZX_KEYS.forEach(k => zxKey('keyup', k, false));
