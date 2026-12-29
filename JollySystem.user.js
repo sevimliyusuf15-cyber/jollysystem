@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         JollySystem
 // @namespace    jollysystem
-// @version      14.0
+// @version      14.1
 // @description  VGARZ paneli: FFA takip, oto geçiş, Gold, Oyna, İzle, ücret onayı, Kapat
 // @match        *://vgarz.com/*
 // @match        *://*.vgarz.com/*
@@ -115,6 +115,16 @@
     }
     return null;
   }
+  // Süre metin olarak değil, sitenin CSS'iyle (::before/::after) çiziliyorsa oradan okur
+  function paintedText(tr) {
+    const el = tr.querySelector('.agxT'), win = tr.ownerDocument.defaultView;
+    if (!el || !win) return '';
+    return ['::before', '::after']
+      .map(p => win.getComputedStyle(el, p).content)
+      .filter(c => c && c !== 'none' && c !== 'normal')
+      .map(c => c.replace(/^"|"$/g, ''))
+      .join('');
+  }
   // Tanı için: ilk sunucu satırının ham HTML'i
   function rowHtml(doc) {
     const trs = Array.from(doc.querySelectorAll('tr'));
@@ -134,6 +144,7 @@
       if (!name) return;
       let secs = null;
       for (let i = cells.length - 1; i >= 1 && secs === null; i--) secs = timeIn(cells[i]);
+      if (secs === null) secs = timeIn(paintedText(tr));
       if (secs === null) secs = attrSecs(tr);
       add(name, secs);
     });
@@ -186,17 +197,16 @@
       if (d && d.rows && d.rows.length && (!snap || d.at > snap.at)) snap = d;
     } catch (e) {}
   }
-  let lastWhy = '', lastDiag = '', frameNote = '', framing = false;
+  let lastWhy = '', lastDiag = '', frameNote = '', framing = null;
   // Tablo sayfada JavaScript ile sonradan doluyorsa: gizli çerçevede açıp bekler
   function readViaFrame() {
-    if (framing) return Promise.resolve([]);
-    framing = true;
-    return new Promise(resolve => {
+    if (framing) return framing;
+    return framing = new Promise(resolve => {
       const fr = document.createElement('iframe');
       fr.src = HOF_URL;
       fr.style.cssText = 'position:fixed;left:-9999px;top:0;width:800px;height:600px;opacity:0;pointer-events:none;border:0;';
       let tries = 0, note = 'çerçeve: açılamadı';
-      const finish = rows => { clearInterval(iv); try { fr.remove(); } catch (e) {} framing = false; frameNote = rows.length ? '' : note; resolve(rows); };
+      const finish = rows => { clearInterval(iv); try { fr.remove(); } catch (e) {} framing = null; frameNote = rows.length ? '' : note; resolve(rows); };
       const iv = setInterval(() => {
         tries++;
         try {
@@ -685,7 +695,7 @@
     box.id = 'ffa-diag';
     box.style.cssText = 'position:fixed;left:6px;right:6px;bottom:6px;max-height:55vh;z-index:2147483647;background:#101420;color:#cfe;' +
       'border:1px solid #456;border-radius:8px;padding:8px;font:11px/1.35 monospace;white-space:pre-wrap;word-break:break-all;overflow:auto;';
-    box.textContent = 'TANI (kapatmak için dokun)\n' + location.host + ' · betik 2.12 · ' + HOF_URL + '\n\n' + (lastDiag || 'Okuma başarılı, ayrıntı yok.');
+    box.textContent = 'TANI (kapatmak için dokun)\n' + location.host + ' · betik 2.13 · ' + HOF_URL + '\n\n' + (lastDiag || 'Okuma başarılı, ayrıntı yok.');
     box.addEventListener('click', () => box.remove());
     document.body.appendChild(box);
   });
