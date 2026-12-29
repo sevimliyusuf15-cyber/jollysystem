@@ -1,5 +1,5 @@
 // JOLLY-SCRIPT
-// JOLLY-VERSION: 23
+// JOLLY-VERSION: 24
 // ==UserScript==
 // @name         VGarz FFA Takip
 // @namespace    vgarz-ffa-takip
@@ -19,7 +19,7 @@
   // ---- AYARLAR ----
   const HOF_URL = /ugarz/i.test(location.host) ? '/halloffame' : '/tr/halloffame';   // onur tablosu adresi
   const INCLUDE = /^(FFA-\d+|WUN-1|EKP-1)$/;  // panelde görünecek satırlar
-  const SHOW_COUNT = 10;              // panelde en fazla kaç satır
+  const SHOW_COUNT = 100;             // panelde en fazla kaç satır (hepsi; panel kaydırılır)
   const ALERT_SECS = 30;              // girdiğin sunucunun bitmesine kaç sn kala uyarı verilsin
   const REFRESH_EVERY_MS = 15000;     // onur tablosu kaç ms'de bir çekilsin
   const RENDER_EVERY_MS = 1000;       // panel kaç ms'de bir yenilensin
