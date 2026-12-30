@@ -1,5 +1,5 @@
 // JOLLY-SCRIPT
-// JOLLY-VERSION: 26
+// JOLLY-VERSION: 27
 // ==UserScript==
 // @name         VGarz FFA Takip
 // @namespace    vgarz-ffa-takip
@@ -832,6 +832,7 @@
 
   // ---- Oto Gold ve Oto Oyna döngüleri ----
   const PLAY_WAIT_MS = 5000;        // Oyna butonu bu kadar süre ekranda kalırsa bas
+  const SPECT_EVERY_MS = 5000;      // Oto İzle: İzle'ye basma aralığı
   const PLAY_RETRY_MS = 15000;      // iki Oto Oyna denemesi arası
   let playSeen = 0, lastPlayTry = 0;
 
@@ -956,7 +957,9 @@
     if (!(pb && visible(pb))) { playSeen = 0; lastPlayTry = 0; return; }   // oyundayız
     const now = Date.now();
     if (!playSeen) { playSeen = now; return; }
-    if (now - playSeen < PLAY_WAIT_MS || now - lastPlayTry < PLAY_RETRY_MS) return;
+    // Oto İzle: menü görünür kaldıkça 5 sn'de bir İzle'ye basar; Oto Oyna eski bekleme süreleriyle
+    const waitMs = spectOn ? 0 : PLAY_WAIT_MS, retryMs = spectOn ? SPECT_EVERY_MS : PLAY_RETRY_MS;
+    if (now - playSeen < waitMs || now - lastPlayTry < retryMs) return;
     lastPlayTry = now;
     if (spectOn) {                                        // İZLE modu: Oyna yerine İzle'ye bas
       const sb = findSpect();
