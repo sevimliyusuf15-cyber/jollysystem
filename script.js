@@ -1,5 +1,5 @@
 // JOLLY-SCRIPT
-// JOLLY-VERSION: 25
+// JOLLY-VERSION: 26
 // ==UserScript==
 // @name         VGarz FFA Takip
 // @namespace    vgarz-ffa-takip
@@ -422,6 +422,11 @@
   }
 
   const normTr = t => (t || '').replace(/İ/g, 'i').replace(/I/g, 'i').toLowerCase().trim();
+  function findSpect() {
+    const els = Array.from(document.querySelectorAll('button, a, input[type=button], input[type=submit], div, span, label'))
+      .filter(b => !b.closest('#ffa-panel') && visible(b) && normTr(txt(b)) === 'izle');
+    return els.sort(cmpBtn)[0];
+  }
 
   // Girişi kontrol eder: Oyna butonu hâlâ ekrandaysa menüde kalmışızdır, tekrar dener (en fazla 3)
   const MAX_TRIES = 3;
@@ -477,7 +482,9 @@
   const LS_GOLD = 'vgarz_ffa_zx', LS_PLAY = 'vgarz_ffa_play';
   const rd = k => { try { return localStorage.getItem(k) === '1'; } catch (e) { return false; } };
   const wr = (k, v) => { try { localStorage.setItem(k, v ? '1' : '0'); } catch (e) {} };
-  let auto = rd(LS_AUTO), goldOn = rd(LS_GOLD), playOn = rd(LS_PLAY);
+  const LS_SPECT = 'vgarz_ffa_spect';
+  let auto = rd(LS_AUTO), goldOn = rd(LS_GOLD), playOn = rd(LS_PLAY), spectOn = rd(LS_SPECT);
+  if (playOn && spectOn) { spectOn = false; wr(LS_SPECT, false); }
 
   const chips = document.createElement('div');
   chips.style.cssText = 'display:flex;flex-wrap:wrap;gap:4px;margin:3px 0 6px;';
@@ -489,7 +496,7 @@
     chips.appendChild(c);
     return c;
   }
-  const chipAuto = mkChip('GEÇİŞ'), chipGold = mkChip('GOLD'), chipPlay = mkChip('OYNA');
+  const chipAuto = mkChip('GEÇİŞ'), chipGold = mkChip('GOLD'), chipPlay = mkChip('OYNA'), chipSpect = mkChip('İZLE');
   function paintChips() {
     const GREEN = 'linear-gradient(135deg,#00c853,#00e676)', OFF = '#141a2c', ORANGE = 'linear-gradient(135deg,#ff9800,#ff3d00)';
     const paint = (el, bg) => {
@@ -502,6 +509,7 @@
     const col = on => on ? GREEN : OFF;
     paint(chipAuto, col(auto));
     paint(chipPlay, col(playOn));
+    paint(chipSpect, col(spectOn));
     paint(chipGold, col(goldOn));
   }
 
@@ -545,8 +553,28 @@
   chipPlay.addEventListener('click', () => {
     if (viaBridge('play')) return;
     playOn = !playOn; wr(LS_PLAY, playOn);
+    if (playOn && spectOn) { spectOn = false; wr(LS_SPECT, false); }
     paintChips();
   });
+  chipSpect.addEventListener('click', () => {
+    if (viaBridge('spect')) return;
+    spectOn = !spectOn; wr(LS_SPECT, spectOn);
+    if (spectOn && playOn) { playOn = false; wr(LS_PLAY, false); }
+    setStatus(spectOn ? 'Oto İzle açık: her el sonunda İzle\'ye basar' : 'Oto İzle kapalı');
+    paintChips();
+  });
+  // Oyundaki Oyna'ya KENDİN basınca Oto İzle kapanır (el bittikçe izleme "Oyna'ya basana kadar" sürer)
+  document.addEventListener('click', e => {
+    try {
+      if (!spectOn || !e.isTrusted) return;
+      const b = e.target && e.target.closest ? e.target.closest('button, a, input[type=button], input[type=submit], div, span') : null;
+      if (!b || b.closest('#ffa-panel')) return;
+      if (normTr(txt(b)) === 'oyna') {
+        spectOn = false; wr(LS_SPECT, false); paintChips();
+        setStatus('Oto İzle kapandı (Oyna\'ya bastın)');
+      }
+    } catch (err) {}
+  }, true);
   const LS_ZXSEL = 'vgarz_ffa_zxsel';
   let zxPicking = false, zxTimer = null, zxLong = false;
   function cssPath(el) {
@@ -610,7 +638,7 @@
     });
   }
   window.__jollyCtl = {
-    get(kind) { return kind === 'gold' ? goldOn : kind === 'play' ? playOn : kind === 'auto' ? auto : false; },
+    get(kind) { return kind === 'gold' ? goldOn : kind === 'play' ? playOn : kind === 'spect' ? spectOn : kind === 'auto' ? auto : false; },
     set(kind, on, selStr) {
       on = !!on;
       if (kind === 'gold') {
@@ -620,6 +648,10 @@
         setStatus(on ? 'Oto Gold açık' : 'Oto Gold kapalı');
       } else if (kind === 'play') {
         playOn = on; wr(LS_PLAY, on);
+        if (on && spectOn) { spectOn = false; wr(LS_SPECT, false); }
+      } else if (kind === 'spect') {
+        spectOn = on; wr(LS_SPECT, on);
+        if (on && playOn) { playOn = false; wr(LS_PLAY, false); }
       } else if (kind === 'auto') { auto = on; wr(LS_AUTO, on); }
       paintChips();
       return 'ok';
@@ -918,7 +950,7 @@
   }, ZX_EVERY_MS);
 
   setInterval(() => {
-    if (!playOn) { playSeen = 0; return; }
+    if (!playOn && !spectOn) { playSeen = 0; return; }
     if (findFeeDialog()) return;                          // ücret penceresi açıkken Oyna'ya basma
     const pb = findPlay();
     if (!(pb && visible(pb))) { playSeen = 0; lastPlayTry = 0; return; }   // oyundayız
@@ -926,6 +958,12 @@
     if (!playSeen) { playSeen = now; return; }
     if (now - playSeen < PLAY_WAIT_MS || now - lastPlayTry < PLAY_RETRY_MS) return;
     lastPlayTry = now;
+    if (spectOn) {                                        // İZLE modu: Oyna yerine İzle'ye bas
+      const sb = findSpect();
+      if (sb) { fire(sb); setStatus('Oto İzle: İzle\'ye basıldı'); }
+      else setStatus('Oto İzle: İzle butonu bulunamadı');
+      return;
+    }
     if (mine && join(mine.name)) return;                  // son sunucuya geri dön
     lastJoinAt = Date.now();
     fire(pb);
