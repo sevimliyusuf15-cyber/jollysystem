@@ -1,5 +1,5 @@
 // JOLLY-SCRIPT
-// JOLLY-VERSION: 27
+// JOLLY-VERSION: 28
 // ==UserScript==
 // @name         VGarz FFA Takip
 // @namespace    vgarz-ffa-takip
@@ -563,15 +563,22 @@
     setStatus(spectOn ? 'Oto İzle açık: her el sonunda İzle\'ye basar' : 'Oto İzle kapalı');
     paintChips();
   });
-  // Oyundaki Oyna'ya KENDİN basınca Oto İzle kapanır (el bittikçe izleme "Oyna'ya basana kadar" sürer)
+  // KENDİ dokunuşların: oyundaki İzle'ye bir kere basınca Oto İzle açılır (el bittikçe izlemeye devam eder),
+  // Oyna'ya basınca kapanır. Script'in kendi basışları (güvenilir olmayan olay) bunu tetiklemez.
   document.addEventListener('click', e => {
     try {
-      if (!spectOn || !e.isTrusted) return;
+      if (!e.isTrusted) return;
       const b = e.target && e.target.closest ? e.target.closest('button, a, input[type=button], input[type=submit], div, span') : null;
       if (!b || b.closest('#ffa-panel')) return;
-      if (normTr(txt(b)) === 'oyna') {
+      const t = normTr(txt(b));
+      if (t === 'oyna' && spectOn) {
         spectOn = false; wr(LS_SPECT, false); paintChips();
         setStatus('Oto İzle kapandı (Oyna\'ya bastın)');
+      } else if (t === 'izle' && !spectOn) {
+        spectOn = true; wr(LS_SPECT, true);
+        if (playOn) { playOn = false; wr(LS_PLAY, false); }
+        paintChips();
+        setStatus('Oto İzle açıldı: her el sonunda İzle\'ye basar (Oyna\'ya basınca kapanır)');
       }
     } catch (err) {}
   }, true);
@@ -832,7 +839,7 @@
 
   // ---- Oto Gold ve Oto Oyna döngüleri ----
   const PLAY_WAIT_MS = 5000;        // Oyna butonu bu kadar süre ekranda kalırsa bas
-  const SPECT_EVERY_MS = 5000;      // Oto İzle: İzle'ye basma aralığı
+  const SPECT_EVERY_MS = 15000;     // Oto İzle: menü hâlâ açıksa tekrar deneme aralığı (sık basma tıkanıklık yapıyordu)
   const PLAY_RETRY_MS = 15000;      // iki Oto Oyna denemesi arası
   let playSeen = 0, lastPlayTry = 0;
 
@@ -957,7 +964,7 @@
     if (!(pb && visible(pb))) { playSeen = 0; lastPlayTry = 0; return; }   // oyundayız
     const now = Date.now();
     if (!playSeen) { playSeen = now; return; }
-    // Oto İzle: menü görünür kaldıkça 5 sn'de bir İzle'ye basar; Oto Oyna eski bekleme süreleriyle
+    // Oto İzle: menü görününce hemen bir kez basar, menü hâlâ açıksa 15 sn'de bir tekrar dener; Oto Oyna eski bekleme süreleriyle
     const waitMs = spectOn ? 0 : PLAY_WAIT_MS, retryMs = spectOn ? SPECT_EVERY_MS : PLAY_RETRY_MS;
     if (now - playSeen < waitMs || now - lastPlayTry < retryMs) return;
     lastPlayTry = now;
