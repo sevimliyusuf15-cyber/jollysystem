@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lisans paneli</title>
+<meta name="claude:search" content="JollySystem için kullanıcı adı ve şifreli lisans hesapları oluşturan sahip paneli. Hesap adı, şifre, gün sayısı, sekme sayısı ve oyunlar girilir; imzalı hesap listesi çıkar. Koyu, sade bir araç sayfası.">
+<style>
+/* koyu tek tema: lacivert zemin, turuncu vurgu; üstte anahtar, ortada yeni hesap, altta liste */
+:root{--bg:#0d1017;--card:#151b27;--line:#263044;--tx:#eef2f8;--mut:#93a0b8;--acc:#ff9800;--ok:#66bb6a;--bad:#ef9a9a;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:640px;margin:0 auto;padding:20px 16px 60px;display:flex;flex-direction:column;gap:16px}
+h1{margin:6px 0 0;font-size:24px}
+h2{margin:0 0 10px;font-size:17px}
+.sub{margin:0;color:var(--mut);font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
+input,textarea{width:100%;padding:11px;border-radius:9px;border:1px solid #394868;background:#0d1017;color:var(--tx);font:inherit}
+textarea{min-height:90px;font:12px/1.4 ui-monospace,Menlo,Consolas,monospace;word-break:break-all}
+input:focus-visible,textarea:focus-visible,button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.row>*{flex:1;min-width:120px}
+button{padding:12px 14px;border-radius:10px;border:1px solid #394868;background:#1e2740;color:var(--tx);font:600 14px system-ui;cursor:pointer}
+button.go{background:linear-gradient(135deg,#ffb74d,var(--acc));color:#1a1100;border:0}
+button.sm{padding:7px 10px;font-size:12px}
+button.danger{border-color:#8a3b3b;color:var(--bad)}
+.msg{min-height:20px;font-size:13px;margin-top:8px}
+.msg.ok{color:var(--ok)}.msg.bad{color:var(--bad)}
+.item{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:10px 0;border-top:1px solid var(--line)}
+.item:first-of-type{border-top:0}
+.item b{font-size:15px}
+.item small{display:block;color:var(--mut)}
+.pill{font-size:12px;padding:2px 8px;border-radius:99px;border:1px solid var(--line);color:var(--mut)}
+.pill.ok{color:var(--ok);border-color:#2f5a33}.pill.bad{color:var(--bad);border-color:#6b3030}
+a{color:var(--acc)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+  <div>
+    <h1>Lisans paneli</h1>
+    <p class="sub">Hesap açar, süre uzatır, hesap siler. Her işlem doğrudan GitHub'daki hesap listesine yazılır, kopyalama gerekmez.</p>
+  </div>
+
+  <section class="card" id="setup">
+    <h2>Bağlantı ayarı (bir kez)</h2>
+    <p class="sub">İkisi de sadece bu telefonun tarayıcısında saklanır.</p>
+    <label for="priv">Sahip anahtarı (Sahip anahtari.txt içindeki uzun satır)</label>
+    <textarea id="priv" rows="3" placeholder="MIGHAgEAMBMG..."></textarea>
+    <label for="tok">GitHub erişim kodu (token)</label>
+    <input id="tok" autocomplete="off" placeholder="github_pat_...">
+    <details style="margin-top:8px"><summary class="sub" style="cursor:pointer">Token nasıl alınır?</summary>
+      <ol class="sub" style="padding-left:18px">
+        <li>github.com/settings/personal-access-tokens/new adresini aç.</li>
+        <li>İsim: jolly-panel. Süre: istediğin kadar (örn. 1 yıl).</li>
+        <li>Repository access: "Only select repositories" seç, <b>jollysystem</b>'i işaretle.</li>
+        <li>Permissions → Repository permissions → <b>Contents: Read and write</b>.</li>
+        <li>Generate token de, çıkan kodu buraya yapıştır. Bir daha görünmez, bu kutuda saklanır.</li>
+      </ol></details>
+    <div class="row" style="margin-top:10px"><button id="keyBtn" class="go">Kaydet ve bağlan</button></div>
+    <div id="keyMsg" class="msg"></div>
+  </section>
+
+  <section class="card">
+    <h2>3. Yeni hesap</h2>
+    <div class="row">
+      <div><label for="user">Kullanıcı adı</label><input id="user" autocomplete="off" autocapitalize="off" placeholder="ali"></div>
+      <div><label for="pass">Şifre</label><input id="pass" autocomplete="off" placeholder="en az 6 karakter"></div>
+    </div>
+    <div class="row">
+      <div><label for="days">Kaç gün</label><input id="days" inputmode="numeric" value="30"></div>
+      <div><label for="tabs">Kaç sekme (1-8)</label><input id="tabs" inputmode="numeric" value="2"></div>
+    </div>
+    <label for="games">Oyunlar (virgülle: VGARZ,UGARZ) veya * hepsi</label>
+    <input id="games" value="VGARZ,UGARZ" autocomplete="off">
+    <div class="row" style="margin-top:12px">
+      <button id="rnd">Rastgele şifre</button>
+      <button id="addBtn" class="go">Hesabı oluştur</button>
+    </div>
+    <div id="addMsg" class="msg"></div>
+  </section>
+
+  <section class="card">
+    <h2>Hesaplar</h2>
+    <div id="list"><p class="sub">Henüz liste yok.</p></div>
+  </section>
+
+  <div id="outMsg" class="msg"></div>
+</main>
+
+<script>
+const ITER = 20000, DAY = 86400;
+const $ = id => document.getElementById(id);
+let priv = null;                 // CryptoKey
+let recs = [];                   // {f:[9 alan], raw}
+const enc = new TextEncoder();
+
+function b64u(buf) { let s = ''; new Uint8Array(buf).forEach(b => s += String.fromCharCode(b)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+function fromB64(s) { const bin = atob(s.replace(/\s/g, '')); return Uint8Array.from(bin, c => c.charCodeAt(0)); }
+function hex(buf) { return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join(''); }
+function clean(s) { return String(s || '').replace(/[|\n\r]/g, ' ').trim(); }
+
+async function pbkdf2(pass, salt) {
+  const k = await crypto.subtle.importKey('raw', enc.encode(pass), 'PBKDF2', false, ['deriveBits']);
+  return hex(await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: enc.encode(salt), iterations: ITER, hash: 'SHA-256' }, k, 256));
+}
+// WebCrypto imzayı r||s verir; uygulamalar DER ister.
+function toDer(sig) {
+  const s = new Uint8Array(sig), r = s.slice(0, 32), t = s.slice(32);
+  const int = x => { let i = 0; while (i < x.length - 1 && x[i] === 0) i++; x = x.slice(i); if (x[0] & 0x80) x = Uint8Array.from([0, ...x]); return [0x02, x.length, ...x]; };
+  const body = [...int(r), ...int(t)];
+  return Uint8Array.from([0x30, body.length, ...body]);
+}
+async function sign(body) {
+  return b64u(toDer(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, priv, enc.encode(body))));
+}
+function bodyOf(f) { return f.slice(0, 8).join('|'); }
+
+function parseFile(txt) {
+  return txt.split(/\r?\n/).map(l => l.trim()).filter(Boolean).map(l => ({ f: l.split('|'), raw: l })).filter(r => r.f.length === 9);
+}
+function render() {
+  const now = Date.now() / 1000;
+  const box = $('list');
+  if (!recs.length) box.innerHTML = '<p class="sub">Hesap yok.</p>';
+  else {
+    box.innerHTML = '';
+    recs.forEach((r, i) => {
+      const [id, user, , , days, tabs, games, iat] = r.f;
+      const left = Math.ceil((+iat + +days * DAY - now) / DAY);
+      const d = document.createElement('div'); d.className = 'item';
+      const info = document.createElement('div');
+      const b = document.createElement('b'); b.textContent = user; info.appendChild(b);
+      const sm = document.createElement('small'); sm.textContent = tabs + ' sekme • ' + (games === '*' ? 'tüm oyunlar' : games) + ' • toplam ' + days + ' gün'; info.appendChild(sm);
+      const acts = document.createElement('div'); acts.className = 'row'; acts.style.cssText = 'flex:none;align-items:center;gap:6px';
+      const pill = document.createElement('span'); pill.className = 'pill ' + (left > 0 ? 'ok' : 'bad'); pill.textContent = left > 0 ? left + ' gün kaldı' : 'süresi bitti'; acts.appendChild(pill);
+      const plus = document.createElement('button'); plus.className = 'sm'; plus.textContent = '+30 gün'; plus.onclick = () => extend(i, 30); acts.appendChild(plus);
+      const del = document.createElement('button'); del.className = 'sm danger'; del.textContent = 'Sil';
+      let armed = false; del.onclick = () => { if (!armed) { armed = true; del.textContent = 'Emin misin?'; setTimeout(() => { armed = false; del.textContent = 'Sil'; }, 3000); } else remove(i); };
+      acts.appendChild(del);
+      d.appendChild(info); d.appendChild(acts); box.appendChild(d);
+    });
+  }
+}
+function say(el, txt, ok) { el.textContent = txt; el.className = 'msg ' + (ok ? 'ok' : 'bad'); }
+
+const REPO = 'sevimliyusuf15-cyber/jollysystem', FILE = 'licenses.txt';
+let sha = null;
+const LSget = k => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
+const LSset = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+function utf8b64(t) { const b = enc.encode(t); let s = ''; b.forEach(x => s += String.fromCharCode(x)); return btoa(s); }
+function b64utf8(b) { const bin = atob(b.replace(/\s/g, '')); return new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0))); }
+async function gh(method, body) {
+  const r = await fetch('https://api.github.com/repos/' + REPO + '/contents/' + FILE + (method === 'GET' ? '?ref=main&t=' + Date.now() : ''), {
+    method, headers: { Authorization: 'Bearer ' + LSget('lic_tok'), Accept: 'application/vnd.github+json', 'Content-Type': 'application/json' },
+    body: body ? JSON.stringify(body) : undefined, cache: 'no-store'
+  });
+  if (!r.ok) { const e = new Error('GitHub ' + r.status); e.status = r.status; throw e; }
+  return r.json();
+}
+async function pull() {
+  try {
+    const j = await gh('GET'); sha = j.sha; recs = parseFile(b64utf8(j.content)); render(); return true;
+  } catch (e) {
+    if (e.status === 404) { sha = null; recs = []; render(); return true; }
+    say($('outMsg'), e.status === 401 || e.status === 403 ? 'Token geçersiz veya yetkisiz. Ayarı kontrol et.' : 'GitHub\'a ulaşılamadı (' + e.message + ')', false); return false;
+  }
+}
+async function push(what) {
+  const text = '# JollySystem hesapları. Elle düzenleme, panelden yönet.\n' + recs.map(r => r.f.join('|')).join('\n') + (recs.length ? '\n' : '');
+  try {
+    const j = await gh('PUT', { message: 'panel: ' + what, content: utf8b64(text), branch: 'main', ...(sha ? { sha } : {}) });
+    sha = j.content.sha; return true;
+  } catch (e) {
+    say($('outMsg'), e.status === 409 || e.status === 422 ? 'Liste başka yerden değişmiş. Yeniden yüklendi, işlemi tekrar yap.' : 'Kaydedilemedi (' + e.message + ')', false);
+    await pull(); return false;
+  }
+}
+function connected() { return !!(priv && LSget('lic_tok')); }
+async function connect(initial) {
+  const v = $('priv').value.replace(/\s/g, ''), tk = $('tok').value.trim();
+  try {
+    priv = await crypto.subtle.importKey('pkcs8', fromB64(v), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
+  } catch (e) { priv = null; return say($('keyMsg'), 'Sahip anahtarı okunamadı. Dosyadaki uzun satırın tamamını yapıştır.', false); }
+  if (!tk) return say($('keyMsg'), 'GitHub token\'ı yapıştır', false);
+  LSset('lic_priv', v); LSset('lic_tok', tk);
+  say($('keyMsg'), 'Bağlanılıyor…', true);
+  if (await pull()) { say($('keyMsg'), 'Bağlandı. ' + recs.length + ' hesap yüklendi.', true); $('setup').style.display = 'none'; }
+  else say($('keyMsg'), 'Bağlanılamadı, token\'ı kontrol et.', false);
+}
+$('keyBtn').onclick = () => connect(false);
+$('rnd').onclick = () => {
+  const a = 'abcdefghjkmnpqrstuvwxyz23456789', r = crypto.getRandomValues(new Uint8Array(10));
+  $('pass').value = [...r].map(x => a[x % a.length]).join('');
+};
+$('addBtn').onclick = async () => {
+  const m = $('addMsg');
+  if (!connected()) return say(m, 'Önce bağlantı ayarını yap', false);
+  const user = clean($('user').value).toLowerCase(), pass = $('pass').value;
+  const days = parseInt($('days').value, 10), tabs = Math.max(1, Math.min(8, parseInt($('tabs').value, 10)));
+  const games = clean($('games').value).replace(/\s*,\s*/g, ',').toUpperCase() || '*';
+  if (!user || /\s/.test(user)) return say(m, 'Kullanıcı adı boşluksuz ve dolu olmalı', false);
+  if (pass.length < 6) return say(m, 'Şifre en az 6 karakter olmalı', false);
+  if (!(days >= 1) || !(tabs >= 1)) return say(m, 'Gün ve sekme sayısını yaz', false);
+  if (!(await pull())) return;
+  if (recs.some(r => r.f[1].toLowerCase() === user)) return say(m, 'Bu kullanıcı adı zaten var', false);
+  const id = Math.floor(Date.now() / 1000).toString(36) + Math.floor(Math.random() * 1296).toString(36);
+  const salt = hex(crypto.getRandomValues(new Uint8Array(8)));
+  const f = [id, user, salt, await pbkdf2(pass, salt), String(days), String(tabs), games, String(Math.floor(Date.now() / 1000))];
+  f.push(await sign(bodyOf(f)));
+  recs.push({ f });
+  say(m, 'Kaydediliyor…', true);
+  if (!(await push('hesap ekle ' + user))) return say(m, 'Hesap kaydedilemedi', false);
+  render();
+  say(m, 'Hesap hazır. Müşteriye ver → kullanıcı adı: ' + user + '  şifre: ' + pass + '  (birkaç dakika içinde girişe açılır)', true);
+  $('pass').value = '';
+};
+async function extend(i, n) {
+  if (!connected()) return say($('outMsg'), 'Önce bağlantı ayarını yap', false);
+  if (!(await pull()) || !recs[i]) return;
+  const f = recs[i].f.slice(0, 8);
+  f[4] = String(+f[4] + n);
+  f.push(await sign(bodyOf(f)));
+  recs[i] = { f };
+  if (await push(f[1] + ' +' + n + ' gün')) { render(); say($('outMsg'), f[1] + ' için ' + n + ' gün eklendi.', true); }
+}
+async function remove(i) {
+  if (!connected()) return say($('outMsg'), 'Önce bağlantı ayarını yap', false);
+  if (!(await pull()) || !recs[i]) return;
+  const u = recs[i].f[1]; recs.splice(i, 1);
+  if (await push('hesap sil ' + u)) { render(); say($('outMsg'), u + ' silindi. Birkaç dakika içinde girişi kapanır.', true); }
+}
+$('priv').value = LSget('lic_priv'); $('tok').value = LSget('lic_tok');
+render();
+if (LSget('lic_priv') && LSget('lic_tok')) connect(true);
+</script>
+</body>
+</html>
