@@ -4,77 +4,84 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Lisans paneli</title>
-<meta name="claude:search" content="JollySystem için kullanıcı adı ve şifreli lisans hesapları oluşturan sahip paneli. Hesap adı, şifre, gün sayısı, sekme sayısı ve oyunlar girilir; imzalı hesap listesi çıkar. Koyu, sade bir araç sayfası.">
+<meta name="claude:search" content="JollySystem için kullanıcı adı ve şifreli lisans hesapları oluşturan sahip paneli. Hesap açılır, oyun tanımlanır, hesabın süresi, sekmesi, oyunları ve şifresi tek ekrandan düzenlenir. Koyu, sade bir araç sayfası.">
 <style>
-/* koyu tek tema: lacivert zemin, turuncu vurgu; üstte anahtar, ortada yeni hesap, altta liste */
+/* koyu tek tema: lacivert zemin, turuncu vurgu; üstte başlık + oyun tanımla, ortada yeni hesap, altta hesap listesi */
 :root{--bg:#0d1017;--card:#151b27;--line:#263044;--tx:#eef2f8;--mut:#93a0b8;--acc:#ff9800;--ok:#66bb6a;--bad:#ef9a9a;color-scheme:dark}
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 main{max-width:640px;margin:0 auto;padding:20px 16px 60px;display:flex;flex-direction:column;gap:16px}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
 h1{margin:6px 0 0;font-size:24px}
 h2{margin:0 0 10px;font-size:17px}
-.sub{margin:0;color:var(--mut);font-size:14px}
+.sub{margin:4px 0 0;color:var(--mut);font-size:14px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
-label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
-input,textarea{width:100%;padding:11px;border-radius:9px;border:1px solid #394868;background:#0d1017;color:var(--tx);font:inherit}
+label.l{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
+input[type=text],input:not([type]),textarea{width:100%;padding:11px;border-radius:9px;border:1px solid #394868;background:#0d1017;color:var(--tx);font:inherit}
 textarea{min-height:90px;font:12px/1.4 ui-monospace,Menlo,Consolas,monospace;word-break:break-all}
 input:focus-visible,textarea:focus-visible,button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .row{display:flex;gap:10px;flex-wrap:wrap}
 .row>*{flex:1;min-width:120px}
 button{padding:12px 14px;border-radius:10px;border:1px solid #394868;background:#1e2740;color:var(--tx);font:600 14px system-ui;cursor:pointer}
 button.go{background:linear-gradient(135deg,#ffb74d,var(--acc));color:#1a1100;border:0}
-button.sm{padding:7px 10px;font-size:12px}
+button.sm{padding:9px 12px;font-size:13px;flex:none}
 button.danger{border-color:#8a3b3b;color:var(--bad)}
 .msg{min-height:20px;font-size:13px;margin-top:8px}
 .msg.ok{color:var(--ok)}.msg.bad{color:var(--bad)}
-.item{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:10px 0;border-top:1px solid var(--line)}
+.item{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:12px 4px;border-top:1px solid var(--line);cursor:pointer;border-radius:8px}
 .item:first-of-type{border-top:0}
-.item b{font-size:15px}
+.item:hover,.item:focus-visible{background:#1a2234;outline:none}
+.item b{font-size:16px}
 .item small{display:block;color:var(--mut)}
-.pill{font-size:12px;padding:2px 8px;border-radius:99px;border:1px solid var(--line);color:var(--mut)}
+.pill{font-size:12px;padding:2px 9px;border-radius:99px;border:1px solid var(--line);color:var(--mut);white-space:nowrap}
 .pill.ok{color:var(--ok);border-color:#2f5a33}.pill.bad{color:var(--bad);border-color:#6b3030}
-a{color:var(--acc)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+.chip{position:relative}
+.chip input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
+.chip span{display:block;padding:8px 14px;border-radius:99px;border:1px solid #394868;background:#10151f;color:var(--mut);font-size:14px;font-weight:600}
+.chip input:checked+span{background:linear-gradient(135deg,#ffb74d,var(--acc));color:#1a1100;border-color:transparent}
+.chip input:focus-visible+span{outline:2px solid var(--acc);outline-offset:2px}
+.sheet{position:fixed;inset:0;background:rgba(0,0,0,.7);display:none;align-items:flex-start;justify-content:center;overflow:auto;padding:16px;z-index:5}
+.sheet .card{width:100%;max-width:560px;margin:20px 0}
+.gi{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 0;border-top:1px solid var(--line)}
+.gi:first-of-type{border-top:0}
+.gi small{display:block;color:var(--mut);word-break:break-all}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
 <main>
-  <div>
-    <h1>Lisans paneli</h1>
-    <p class="sub">Hesap açar, süre uzatır, hesap siler. Her işlem doğrudan GitHub'daki hesap listesine yazılır, kopyalama gerekmez.</p>
+  <div class="top">
+    <div>
+      <h1>Lisans paneli</h1>
+      <p class="sub">Her işlem doğrudan GitHub'daki hesap listesine yazılır.</p>
+    </div>
+    <button id="gamesBtn" class="sm go">Oyun tanımla</button>
   </div>
 
   <section class="card" id="setup">
     <h2>Bağlantı ayarı (bir kez)</h2>
     <p class="sub">İkisi de sadece bu telefonun tarayıcısında saklanır.</p>
-    <label for="priv">Sahip anahtarı (Sahip anahtari.txt içindeki uzun satır)</label>
+    <label class="l" for="priv">Sahip anahtarı (Sahip anahtari.txt içindeki uzun satır)</label>
     <textarea id="priv" rows="3" placeholder="MIGHAgEAMBMG..."></textarea>
-    <label for="tok">GitHub erişim kodu (token)</label>
+    <label class="l" for="tok">GitHub erişim kodu (token)</label>
     <input id="tok" autocomplete="off" placeholder="github_pat_...">
-    <details style="margin-top:8px"><summary class="sub" style="cursor:pointer">Token nasıl alınır?</summary>
-      <ol class="sub" style="padding-left:18px">
-        <li>github.com/settings/personal-access-tokens/new adresini aç.</li>
-        <li>İsim: jolly-panel. Süre: istediğin kadar (örn. 1 yıl).</li>
-        <li>Repository access: "Only select repositories" seç, <b>jollysystem</b>'i işaretle.</li>
-        <li>Permissions → Repository permissions → <b>Contents: Read and write</b>.</li>
-        <li>Generate token de, çıkan kodu buraya yapıştır. Bir daha görünmez, bu kutuda saklanır.</li>
-      </ol></details>
     <div class="row" style="margin-top:10px"><button id="keyBtn" class="go">Kaydet ve bağlan</button></div>
     <div id="keyMsg" class="msg"></div>
   </section>
 
   <section class="card">
-    <h2>3. Yeni hesap</h2>
+    <h2>Yeni hesap</h2>
     <div class="row">
-      <div><label for="user">Kullanıcı adı</label><input id="user" autocomplete="off" autocapitalize="off" placeholder="ali"></div>
-      <div><label for="pass">Şifre</label><input id="pass" autocomplete="off" placeholder="en az 6 karakter"></div>
+      <div><label class="l" for="user">Kullanıcı adı</label><input id="user" autocomplete="off" autocapitalize="off" placeholder="ali"></div>
+      <div><label class="l" for="pass">Şifre</label><input id="pass" autocomplete="off" placeholder="en az 6 karakter"></div>
     </div>
     <div class="row">
-      <div><label for="days">Kaç gün</label><input id="days" inputmode="numeric" value="30"></div>
-      <div><label for="tabs">Kaç sekme (1-8)</label><input id="tabs" inputmode="numeric" value="2"></div>
+      <div><label class="l" for="days">Kaç gün</label><input id="days" inputmode="numeric" value="30"></div>
+      <div><label class="l" for="tabs">Kaç sekme (1-8)</label><input id="tabs" inputmode="numeric" value="2"></div>
     </div>
-    <label for="games">Oyunlar (virgülle: VGARZ,UGARZ) veya * hepsi</label>
-    <input id="games" value="VGARZ,UGARZ" autocomplete="off">
+    <label class="l">Oyunlar</label>
+    <div id="newGames" class="chips"></div>
     <div class="row" style="margin-top:12px">
       <button id="rnd">Rastgele şifre</button>
       <button id="addBtn" class="go">Hesabı oluştur</button>
@@ -84,131 +91,278 @@ a{color:var(--acc)}
 
   <section class="card">
     <h2>Hesaplar</h2>
+    <p class="sub" style="margin:-6px 0 6px">Düzenlemek için hesabın üstüne dokun.</p>
     <div id="list"><p class="sub">Henüz liste yok.</p></div>
+    <div id="outMsg" class="msg"></div>
   </section>
-
-  <div id="outMsg" class="msg"></div>
 </main>
+
+<!-- Hesap düzenleme -->
+<div id="editSheet" class="sheet"><div class="card">
+  <h2 id="edTitle">Hesap</h2>
+  <p id="edInfo" class="sub"></p>
+  <div class="row">
+    <div><label class="l" for="edDays">Bugünden itibaren kalan gün</label><input id="edDays" inputmode="numeric"></div>
+    <div><label class="l" for="edTabs">Sekme (1-8)</label><input id="edTabs" inputmode="numeric"></div>
+  </div>
+  <label class="l">Oyunlar</label>
+  <div id="edGames" class="chips"></div>
+  <label class="l" for="edPass">Yeni şifre (değiştirmeyeceksen boş bırak)</label>
+  <input id="edPass" autocomplete="off" placeholder="boş = şifre aynı kalır">
+  <div class="row" style="margin-top:14px">
+    <button id="edClose">Kapat</button>
+    <button id="edDel" class="danger">Hesabı sil</button>
+    <button id="edSave" class="go">Kaydet</button>
+  </div>
+  <div id="edMsg" class="msg"></div>
+</div></div>
+
+<!-- Oyun tanımlama -->
+<div id="gamesSheet" class="sheet"><div class="card">
+  <h2>Oyun tanımla</h2>
+  <p class="sub">Burada tanımladığın oyunlar hesap açarken ve düzenlerken seçilir. Hesaba verilen oyunun adresi müşterinin uygulamasında oyun listesine kendiliğinden gelir.</p>
+  <div id="gList" style="margin-top:8px"></div>
+  <div class="row">
+    <div><label class="l" for="gName">Oyun adı</label><input id="gName" autocomplete="off" placeholder="IGARZ"></div>
+    <div><label class="l" for="gUrl">Adres</label><input id="gUrl" autocomplete="off" autocapitalize="off" placeholder="https://igarz.com"></div>
+  </div>
+  <div class="row" style="margin-top:12px">
+    <button id="gClose">Kapat</button>
+    <button id="gAdd" class="go">Oyunu ekle</button>
+  </div>
+  <div id="gMsg" class="msg"></div>
+</div></div>
 
 <script>
 const ITER = 20000, DAY = 86400;
+const REPO = 'sevimliyusuf15-cyber/jollysystem';
 const $ = id => document.getElementById(id);
-let priv = null;                 // CryptoKey
-let recs = [];                   // {f:[9 alan], raw}
 const enc = new TextEncoder();
+let priv = null, recs = [], games = [], shaL = null, shaG = null, editingId = '';
+const DEFAULT_GAMES = [{ name: 'VGARZ', url: 'https://vgarz.com/' }, { name: 'UGARZ', url: 'https://ugarz.com/' }];
 
 function b64u(buf) { let s = ''; new Uint8Array(buf).forEach(b => s += String.fromCharCode(b)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
 function fromB64(s) { const bin = atob(s.replace(/\s/g, '')); return Uint8Array.from(bin, c => c.charCodeAt(0)); }
 function hex(buf) { return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join(''); }
-function clean(s) { return String(s || '').replace(/[|\n\r]/g, ' ').trim(); }
+function clean(s) { return String(s || '').replace(/[|\n\r,~]/g, ' ').trim(); }
+function say(el, txt, ok) { el.textContent = txt; el.className = 'msg ' + (ok ? 'ok' : 'bad'); }
+const LSget = k => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
+const LSset = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+function utf8b64(t) { const b = enc.encode(t); let s = ''; b.forEach(x => s += String.fromCharCode(x)); return btoa(s); }
+function b64utf8(b) { const bin = atob(b.replace(/\s/g, '')); return new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0))); }
 
 async function pbkdf2(pass, salt) {
   const k = await crypto.subtle.importKey('raw', enc.encode(pass), 'PBKDF2', false, ['deriveBits']);
   return hex(await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: enc.encode(salt), iterations: ITER, hash: 'SHA-256' }, k, 256));
 }
-// WebCrypto imzayı r||s verir; uygulamalar DER ister.
-function toDer(sig) {
+function toDer(sig) { // WebCrypto r||s verir; uygulamalar DER ister
   const s = new Uint8Array(sig), r = s.slice(0, 32), t = s.slice(32);
   const int = x => { let i = 0; while (i < x.length - 1 && x[i] === 0) i++; x = x.slice(i); if (x[0] & 0x80) x = Uint8Array.from([0, ...x]); return [0x02, x.length, ...x]; };
   const body = [...int(r), ...int(t)];
   return Uint8Array.from([0x30, body.length, ...body]);
 }
-async function sign(body) {
-  return b64u(toDer(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, priv, enc.encode(body))));
-}
-function bodyOf(f) { return f.slice(0, 8).join('|'); }
+async function sign(body) { return b64u(toDer(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, priv, enc.encode(body)))); }
+const bodyOf = f => f.slice(0, 8).join('|');
 
-function parseFile(txt) {
-  return txt.split(/\r?\n/).map(l => l.trim()).filter(Boolean).map(l => ({ f: l.split('|'), raw: l })).filter(r => r.f.length === 9);
-}
-function render() {
-  const now = Date.now() / 1000;
-  const box = $('list');
-  if (!recs.length) box.innerHTML = '<p class="sub">Hesap yok.</p>';
-  else {
-    box.innerHTML = '';
-    recs.forEach((r, i) => {
-      const [id, user, , , days, tabs, games, iat] = r.f;
-      const left = Math.ceil((+iat + +days * DAY - now) / DAY);
-      const d = document.createElement('div'); d.className = 'item';
-      const info = document.createElement('div');
-      const b = document.createElement('b'); b.textContent = user; info.appendChild(b);
-      const sm = document.createElement('small'); sm.textContent = tabs + ' sekme • ' + (games === '*' ? 'tüm oyunlar' : games) + ' • toplam ' + days + ' gün'; info.appendChild(sm);
-      const acts = document.createElement('div'); acts.className = 'row'; acts.style.cssText = 'flex:none;align-items:center;gap:6px';
-      const pill = document.createElement('span'); pill.className = 'pill ' + (left > 0 ? 'ok' : 'bad'); pill.textContent = left > 0 ? left + ' gün kaldı' : 'süresi bitti'; acts.appendChild(pill);
-      const plus = document.createElement('button'); plus.className = 'sm'; plus.textContent = '+30 gün'; plus.onclick = () => extend(i, 30); acts.appendChild(plus);
-      const del = document.createElement('button'); del.className = 'sm danger'; del.textContent = 'Sil';
-      let armed = false; del.onclick = () => { if (!armed) { armed = true; del.textContent = 'Emin misin?'; setTimeout(() => { armed = false; del.textContent = 'Sil'; }, 3000); } else remove(i); };
-      acts.appendChild(del);
-      d.appendChild(info); d.appendChild(acts); box.appendChild(d);
-    });
-  }
-}
-function say(el, txt, ok) { el.textContent = txt; el.className = 'msg ' + (ok ? 'ok' : 'bad'); }
-
-const REPO = 'sevimliyusuf15-cyber/jollysystem', FILE = 'licenses.txt';
-let sha = null;
-const LSget = k => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
-const LSset = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
-function utf8b64(t) { const b = enc.encode(t); let s = ''; b.forEach(x => s += String.fromCharCode(x)); return btoa(s); }
-function b64utf8(b) { const bin = atob(b.replace(/\s/g, '')); return new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0))); }
-async function gh(method, body) {
-  const r = await fetch('https://api.github.com/repos/' + REPO + '/contents/' + FILE + (method === 'GET' ? '?ref=main&t=' + Date.now() : ''), {
+// ---- GitHub dosya erişimi ----
+async function gh(file, method, body) {
+  const r = await fetch('https://api.github.com/repos/' + REPO + '/contents/' + file + (method === 'GET' ? '?ref=main&t=' + Date.now() : ''), {
     method, headers: { Authorization: 'Bearer ' + LSget('lic_tok'), Accept: 'application/vnd.github+json', 'Content-Type': 'application/json' },
     body: body ? JSON.stringify(body) : undefined, cache: 'no-store'
   });
   if (!r.ok) { const e = new Error('GitHub ' + r.status); e.status = r.status; throw e; }
   return r.json();
 }
+const parseFile = txt => txt.split(/\r?\n/).map(l => l.trim()).filter(Boolean).map(l => ({ f: l.split('|'), raw: l })).filter(r => r.f.length === 9);
+function parseGames(txt) { return txt.split(/\r?\n/).map(l => l.trim()).filter(l => l && l[0] !== '#').map(l => { const i = l.indexOf('|'); return { name: l.slice(0, i), url: l.slice(i + 1) }; }).filter(g => g.name && g.url); }
 async function pull() {
-  try {
-    const j = await gh('GET'); sha = j.sha; recs = parseFile(b64utf8(j.content)); render(); return true;
-  } catch (e) {
-    if (e.status === 404) { sha = null; recs = []; render(); return true; }
-    say($('outMsg'), e.status === 401 || e.status === 403 ? 'Token geçersiz veya yetkisiz. Ayarı kontrol et.' : 'GitHub\'a ulaşılamadı (' + e.message + ')', false); return false;
+  try { const j = await gh('licenses.txt', 'GET'); shaL = j.sha; recs = parseFile(b64utf8(j.content)); }
+  catch (e) {
+    if (e.status === 404) { shaL = null; recs = []; }
+    else { say($('outMsg'), e.status === 401 || e.status === 403 ? 'Token geçersiz veya yetkisiz. Ayarı kontrol et.' : 'GitHub\'a ulaşılamadı (' + e.message + ')', false); return false; }
   }
+  try { const j = await gh('games.txt', 'GET'); shaG = j.sha; games = parseGames(b64utf8(j.content)); }
+  catch (e) { shaG = null; games = DEFAULT_GAMES.slice(); }
+  render(); drawNewGames(); return true;
 }
 async function push(what) {
   const text = '# JollySystem hesapları. Elle düzenleme, panelden yönet.\n' + recs.map(r => r.f.join('|')).join('\n') + (recs.length ? '\n' : '');
   try {
-    const j = await gh('PUT', { message: 'panel: ' + what, content: utf8b64(text), branch: 'main', ...(sha ? { sha } : {}) });
-    sha = j.content.sha; return true;
+    const j = await gh('licenses.txt', 'PUT', { message: 'panel: ' + what, content: utf8b64(text), branch: 'main', ...(shaL ? { sha: shaL } : {}) });
+    shaL = j.content.sha; return true;
   } catch (e) {
     say($('outMsg'), e.status === 409 || e.status === 422 ? 'Liste başka yerden değişmiş. Yeniden yüklendi, işlemi tekrar yap.' : 'Kaydedilemedi (' + e.message + ')', false);
     await pull(); return false;
   }
 }
-function connected() { return !!(priv && LSget('lic_tok')); }
-async function connect(initial) {
-  const v = $('priv').value.replace(/\s/g, ''), tk = $('tok').value.trim();
+async function pushGames(what) {
+  const text = '# JollySystem oyun tanımları (panel kullanır). Ad|adres\n' + games.map(g => g.name + '|' + g.url).join('\n') + '\n';
   try {
-    priv = await crypto.subtle.importKey('pkcs8', fromB64(v), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
-  } catch (e) { priv = null; return say($('keyMsg'), 'Sahip anahtarı okunamadı. Dosyadaki uzun satırın tamamını yapıştır.', false); }
+    const j = await gh('games.txt', 'PUT', { message: 'panel: ' + what, content: utf8b64(text), branch: 'main', ...(shaG ? { sha: shaG } : {}) });
+    shaG = j.content.sha; return true;
+  } catch (e) { say($('gMsg'), 'Kaydedilemedi (' + e.message + ')', false); await pull(); return false; }
+}
+const connected = () => !!(priv && LSget('lic_tok'));
+
+// ---- oyun alanı ("ADI~adres" biçimi; adres yüzde-kodlu) ----
+const encUrl = u => encodeURIComponent(u).replace(/~/g, '%7E');
+function fieldNames(field) { return field === '*' ? '*' : field.split(',').map(x => x.split('~')[0]); }
+function fieldUrl(field, name) {
+  for (const x of field.split(',')) { const [n, u] = x.split('~'); if (n === name && u) { try { return decodeURIComponent(u); } catch (e) {} } }
+  return '';
+}
+// seçili adlardan kayıt alanını üretir; katalogda olmayan ad eski kayıttaki adresini korur
+function gamesField(sel, oldField) {
+  if (sel === '*') return '*';
+  return sel.map(n => {
+    const g = games.find(x => x.name === n);
+    const u = g ? g.url : (oldField ? fieldUrl(oldField, n) : '');
+    return u ? n + '~' + encUrl(u) : n;
+  }).join(',');
+}
+function chips(box, names, selected) { // selected: '*' veya ad dizisi; döndürdüğü fonksiyon seçimi verir
+  box.innerHTML = '';
+  const mk = (txt, val, on) => {
+    const l = document.createElement('label'); l.className = 'chip';
+    const i = document.createElement('input'); i.type = 'checkbox'; i.value = val; i.checked = on;
+    const s = document.createElement('span'); s.textContent = txt; l.appendChild(i); l.appendChild(s); box.appendChild(l); return i;
+  };
+  const all = mk('Tüm oyunlar', '*', selected === '*');
+  const one = names.map(n => mk(n, n, selected === '*' ? false : selected.includes(n)));
+  all.onchange = () => { if (all.checked) one.forEach(i => i.checked = false); };
+  one.forEach(i => i.onchange = () => { if (i.checked) all.checked = false; });
+  return () => all.checked ? '*' : one.filter(i => i.checked).map(i => i.value);
+}
+let getNew = () => [], getEd = () => [];
+function drawNewGames() { getNew = chips($('newGames'), games.map(g => g.name), games.map(g => g.name)); }
+
+// ---- liste ----
+function render() {
+  const now = Date.now() / 1000, box = $('list');
+  if (!recs.length) { box.innerHTML = '<p class="sub">Hesap yok.</p>'; return; }
+  box.innerHTML = '';
+  recs.forEach((r, i) => {
+    const [, user, , , days, tabs, gf, iat] = r.f;
+    const left = Math.ceil((+iat + +days * DAY - now) / DAY);
+    const d = document.createElement('div'); d.className = 'item'; d.tabIndex = 0; d.setAttribute('role', 'button');
+    const info = document.createElement('div');
+    const b = document.createElement('b'); b.textContent = user; info.appendChild(b);
+    const sm = document.createElement('small'); const nm = fieldNames(gf); sm.textContent = tabs + ' sekme • ' + (nm === '*' ? 'tüm oyunlar' : nm.join(', ')); info.appendChild(sm);
+    const pill = document.createElement('span'); pill.className = 'pill ' + (left > 0 ? 'ok' : 'bad'); pill.textContent = left > 0 ? left + ' gün' : 'bitti';
+    d.appendChild(info); d.appendChild(pill);
+    d.onclick = () => openEdit(i); d.onkeydown = e => { if (e.key === 'Enter') openEdit(i); };
+    box.appendChild(d);
+  });
+}
+
+// ---- hesap düzenleme ----
+function openEdit(i) {
+  const f = recs[i].f, now = Date.now() / 1000;
+  editingId = f[0];
+  const left = Math.max(0, Math.ceil((+f[7] + +f[4] * DAY - now) / DAY));
+  $('edTitle').textContent = f[1];
+  $('edInfo').textContent = 'Oluşturulma: ' + new Date(+f[7] * 1000).toLocaleDateString('tr-TR') + ' • şu an ' + left + ' gün kaldı';
+  $('edDays').value = left; $('edTabs').value = f[5]; $('edPass').value = ''; $('edMsg').textContent = '';
+  const cur = fieldNames(f[6]);
+  const names = games.map(g => g.name); if (cur !== '*') cur.forEach(n => { if (!names.includes(n)) names.push(n); });
+  getEd = chips($('edGames'), names, cur);
+  $('editSheet').style.display = 'flex';
+}
+$('edClose').onclick = () => { $('editSheet').style.display = 'none'; };
+$('edSave').onclick = async () => {
+  const m = $('edMsg');
+  if (!connected()) return say(m, 'Önce bağlantı ayarını yap', false);
+  const days = parseInt($('edDays').value, 10), tabs = Math.max(1, Math.min(8, parseInt($('edTabs').value, 10)));
+  const sel = getEd();
+  if (!(days >= 0) || !(tabs >= 1)) return say(m, 'Gün ve sekme sayısını doğru yaz', false);
+  if (sel !== '*' && !sel.length) return say(m, 'En az bir oyun seç', false);
+  const np = $('edPass').value;
+  if (np && np.length < 6) return say(m, 'Yeni şifre en az 6 karakter olmalı', false);
+  say(m, 'Kaydediliyor…', true);
+  if (!(await pull())) return;
+  const idx = recs.findIndex(r => r.f[0] === editingId);
+  if (idx < 0) return say(m, 'Hesap artık listede yok', false);
+  const old = recs[idx].f, f = old.slice(0, 8);
+  f[4] = String(days); f[5] = String(tabs); f[6] = gamesField(sel, old[6]);
+  f[7] = String(Math.floor(Date.now() / 1000)); // süre bugünden başlar
+  if (np) { f[2] = hex(crypto.getRandomValues(new Uint8Array(8))); f[3] = await pbkdf2(np, f[2]); }
+  f.push(await sign(bodyOf(f)));
+  recs[idx] = { f };
+  if (await push('düzenle ' + f[1])) {
+    render(); $('editSheet').style.display = 'none';
+    say($('outMsg'), f[1] + ' güncellendi' + (np ? ' (yeni şifre: ' + np + ')' : '') + '. Birkaç dakika içinde uygulamalara yansır.', true);
+  } else say(m, 'Kaydedilemedi', false);
+};
+$('edDel').onclick = async () => {
+  const b = $('edDel');
+  if (b.dataset.arm !== '1') { b.dataset.arm = '1'; b.textContent = 'Emin misin?'; setTimeout(() => { b.dataset.arm = ''; b.textContent = 'Hesabı sil'; }, 3000); return; }
+  b.dataset.arm = ''; b.textContent = 'Hesabı sil';
+  if (!connected()) return say($('edMsg'), 'Önce bağlantı ayarını yap', false);
+  if (!(await pull())) return;
+  const idx = recs.findIndex(r => r.f[0] === editingId); if (idx < 0) return;
+  const u = recs[idx].f[1]; recs.splice(idx, 1);
+  if (await push('sil ' + u)) { render(); $('editSheet').style.display = 'none'; say($('outMsg'), u + ' silindi. Birkaç dakika içinde girişi kapanır.', true); }
+};
+
+// ---- oyun tanımlama ----
+function drawGames() {
+  const box = $('gList'); box.innerHTML = '';
+  if (!games.length) box.innerHTML = '<p class="sub">Henüz oyun yok.</p>';
+  games.forEach((g, i) => {
+    const d = document.createElement('div'); d.className = 'gi';
+    const t = document.createElement('div'); const b = document.createElement('b'); b.textContent = g.name; const s = document.createElement('small'); s.textContent = g.url; t.appendChild(b); t.appendChild(s);
+    const x = document.createElement('button'); x.className = 'sm danger'; x.textContent = 'Sil';
+    let arm = false; x.onclick = async () => {
+      if (!arm) { arm = true; x.textContent = 'Emin misin?'; setTimeout(() => { arm = false; x.textContent = 'Sil'; }, 3000); return; }
+      games.splice(i, 1);
+      if (await pushGames('oyun sil ' + g.name)) { drawGames(); drawNewGames(); say($('gMsg'), g.name + ' silindi. Eski hesaplarda kayıtlı kalır.', true); }
+    };
+    d.appendChild(t); d.appendChild(x); box.appendChild(d);
+  });
+}
+$('gamesBtn').onclick = () => { drawGames(); $('gMsg').textContent = ''; $('gamesSheet').style.display = 'flex'; };
+$('gClose').onclick = () => { $('gamesSheet').style.display = 'none'; };
+$('gAdd').onclick = async () => {
+  const m = $('gMsg');
+  if (!connected()) return say(m, 'Önce bağlantı ayarını yap', false);
+  const name = clean($('gName').value).toUpperCase().replace(/\s+/g, '');
+  let url = $('gUrl').value.trim();
+  if (!name || !url) return say(m, 'Oyun adı ve adres yaz', false);
+  if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
+  try { new URL(url); } catch (e) { return say(m, 'Adres geçersiz', false); }
+  if (games.some(g => g.name === name)) return say(m, 'Bu adda oyun zaten var', false);
+  games.push({ name, url });
+  if (await pushGames('oyun ekle ' + name)) { $('gName').value = ''; $('gUrl').value = ''; drawGames(); drawNewGames(); say(m, name + ' eklendi', true); }
+};
+
+// ---- bağlantı ----
+async function connect() {
+  const v = $('priv').value.replace(/\s/g, ''), tk = $('tok').value.trim();
+  try { priv = await crypto.subtle.importKey('pkcs8', fromB64(v), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']); }
+  catch (e) { priv = null; return say($('keyMsg'), 'Sahip anahtarı okunamadı. Dosyadaki uzun satırın tamamını yapıştır.', false); }
   if (!tk) return say($('keyMsg'), 'GitHub token\'ı yapıştır', false);
   LSset('lic_priv', v); LSset('lic_tok', tk);
   say($('keyMsg'), 'Bağlanılıyor…', true);
   if (await pull()) { say($('keyMsg'), 'Bağlandı. ' + recs.length + ' hesap yüklendi.', true); $('setup').style.display = 'none'; }
   else say($('keyMsg'), 'Bağlanılamadı, token\'ı kontrol et.', false);
 }
-$('keyBtn').onclick = () => connect(false);
-$('rnd').onclick = () => {
-  const a = 'abcdefghjkmnpqrstuvwxyz23456789', r = crypto.getRandomValues(new Uint8Array(10));
-  $('pass').value = [...r].map(x => a[x % a.length]).join('');
-};
+$('keyBtn').onclick = connect;
+$('rnd').onclick = () => { const a = 'abcdefghjkmnpqrstuvwxyz23456789', r = crypto.getRandomValues(new Uint8Array(10)); $('pass').value = [...r].map(x => a[x % a.length]).join(''); };
 $('addBtn').onclick = async () => {
   const m = $('addMsg');
   if (!connected()) return say(m, 'Önce bağlantı ayarını yap', false);
   const user = clean($('user').value).toLowerCase(), pass = $('pass').value;
   const days = parseInt($('days').value, 10), tabs = Math.max(1, Math.min(8, parseInt($('tabs').value, 10)));
-  const games = clean($('games').value).replace(/\s*,\s*/g, ',').toUpperCase() || '*';
+  const sel = getNew();
   if (!user || /\s/.test(user)) return say(m, 'Kullanıcı adı boşluksuz ve dolu olmalı', false);
   if (pass.length < 6) return say(m, 'Şifre en az 6 karakter olmalı', false);
   if (!(days >= 1) || !(tabs >= 1)) return say(m, 'Gün ve sekme sayısını yaz', false);
+  if (sel !== '*' && !sel.length) return say(m, 'En az bir oyun seç', false);
   if (!(await pull())) return;
   if (recs.some(r => r.f[1].toLowerCase() === user)) return say(m, 'Bu kullanıcı adı zaten var', false);
   const id = Math.floor(Date.now() / 1000).toString(36) + Math.floor(Math.random() * 1296).toString(36);
   const salt = hex(crypto.getRandomValues(new Uint8Array(8)));
-  const f = [id, user, salt, await pbkdf2(pass, salt), String(days), String(tabs), games, String(Math.floor(Date.now() / 1000))];
+  const f = [id, user, salt, await pbkdf2(pass, salt), String(days), String(tabs), gamesField(sel, ''), String(Math.floor(Date.now() / 1000))];
   f.push(await sign(bodyOf(f)));
   recs.push({ f });
   say(m, 'Kaydediliyor…', true);
@@ -217,24 +371,9 @@ $('addBtn').onclick = async () => {
   say(m, 'Hesap hazır. Müşteriye ver → kullanıcı adı: ' + user + '  şifre: ' + pass + '  (birkaç dakika içinde girişe açılır)', true);
   $('pass').value = '';
 };
-async function extend(i, n) {
-  if (!connected()) return say($('outMsg'), 'Önce bağlantı ayarını yap', false);
-  if (!(await pull()) || !recs[i]) return;
-  const f = recs[i].f.slice(0, 8);
-  f[4] = String(+f[4] + n);
-  f.push(await sign(bodyOf(f)));
-  recs[i] = { f };
-  if (await push(f[1] + ' +' + n + ' gün')) { render(); say($('outMsg'), f[1] + ' için ' + n + ' gün eklendi.', true); }
-}
-async function remove(i) {
-  if (!connected()) return say($('outMsg'), 'Önce bağlantı ayarını yap', false);
-  if (!(await pull()) || !recs[i]) return;
-  const u = recs[i].f[1]; recs.splice(i, 1);
-  if (await push('hesap sil ' + u)) { render(); say($('outMsg'), u + ' silindi. Birkaç dakika içinde girişi kapanır.', true); }
-}
 $('priv').value = LSget('lic_priv'); $('tok').value = LSget('lic_tok');
-render();
-if (LSget('lic_priv') && LSget('lic_tok')) connect(true);
+games = DEFAULT_GAMES.slice(); drawNewGames(); render();
+if (LSget('lic_priv') && LSget('lic_tok')) connect();
 </script>
 </body>
 </html>
