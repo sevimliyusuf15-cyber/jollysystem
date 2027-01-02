@@ -1,0 +1,4 @@
+# JollySystem oyun tanımları (panel kullanır). Ad|adres
+VGARZ|https://vgarz.com/
+UGARZ|https://ugarz.com/
+İGARZ|https://igarz.com
