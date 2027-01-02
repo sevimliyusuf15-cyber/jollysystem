@@ -46,14 +46,53 @@ button.danger{border-color:#8a3b3b;color:var(--bad)}
 .gi{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 0;border-top:1px solid var(--line)}
 .gi:first-of-type{border-top:0}
 .gi small{display:block;color:var(--mut);word-break:break-all}
+
+/* ---- canlı efektler ---- */
+.fx-bg{position:fixed;inset:0;overflow:hidden;z-index:0;pointer-events:none}
+.fx-bg i{position:absolute;border-radius:50%;filter:blur(64px);opacity:.5;animation:fxfloat 14s ease-in-out infinite alternate}
+.fx-bg i:nth-child(1){width:320px;height:320px;left:-90px;top:-70px;background:#ff6d00}
+.fx-bg i:nth-child(2){width:360px;height:360px;right:-130px;top:32%;background:#7c4dff;animation-duration:19s}
+.fx-bg i:nth-child(3){width:300px;height:300px;left:18%;bottom:-130px;background:#00e5ff;animation-duration:16s;opacity:.35}
+@keyframes fxfloat{to{transform:translate(70px,-50px) scale(1.25)}}
+.fx-logo{width:68px;height:68px;border-radius:20px;margin:0 auto 12px;display:grid;place-items:center;font-size:34px;font-weight:800;color:#1a1100;background:linear-gradient(135deg,#ffd180,#ff9800);animation:fxbob 3s ease-in-out infinite,fxglow 2.2s ease-in-out infinite}
+@keyframes fxbob{50%{transform:translateY(-7px) rotate(-4deg)}}
+@keyframes fxglow{0%,100%{box-shadow:0 8px 26px rgba(255,152,0,.35)}50%{box-shadow:0 10px 46px rgba(255,152,0,.85)}}
+.fx-title{background:linear-gradient(90deg,#ffb74d,#ff5252,#b388ff,#40c4ff,#ffb74d);background-size:300% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:fxslide 6s linear infinite}
+@keyframes fxslide{to{background-position:300% 0}}
+.fx-rise{animation:fxrise .65s cubic-bezier(.2,.9,.3,1.15) both}
+@keyframes fxrise{from{opacity:0;transform:translateY(26px) scale(.96)}to{opacity:1;transform:none}}
+.fx-shine{position:relative;overflow:hidden}
+.fx-shine::after{content:"";position:absolute;top:0;left:-60%;width:40%;height:100%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.55),transparent);transform:skewX(-20deg);animation:fxshine 3.2s ease-in-out infinite}
+@keyframes fxshine{0%,60%{left:-60%}100%{left:130%}}
+.fx-pulse:not([disabled]){animation:fxpulse 1.6s ease-in-out infinite}
+@keyframes fxpulse{0%,100%{box-shadow:0 0 0 0 rgba(255,152,0,.6)}50%{box-shadow:0 0 0 14px rgba(255,152,0,0)}}
+.fx-spark{position:fixed;left:50%;top:50%;width:9px;height:9px;border-radius:50%;pointer-events:none;z-index:99;animation:fxspark .9s ease-out forwards}
+@keyframes fxspark{from{transform:translate(-50%,-50%) scale(1);opacity:1}to{transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) scale(.2);opacity:0}}
+@media (prefers-reduced-motion:reduce){.fx-bg i,.fx-logo,.fx-title,.fx-rise,.fx-shine::after,.fx-pulse,.fx-spark{animation:none!important}}
+
+main{position:relative;z-index:1}
+.card{background:rgba(21,27,39,.86);backdrop-filter:blur(6px);animation:fxrise .6s cubic-bezier(.2,.9,.3,1.15) both;transition:border-color .3s,box-shadow .3s}
+main>.card:nth-of-type(1){animation-delay:.05s}main>.card:nth-of-type(2){animation-delay:.15s}main>.card:nth-of-type(3){animation-delay:.25s}
+.card:focus-within{border-color:#ff9800;box-shadow:0 0 22px rgba(255,152,0,.28)}
+input:focus,textarea:focus{border-color:#ff9800!important;box-shadow:0 0 14px rgba(255,152,0,.45)}
+button{transition:transform .12s,filter .2s}button:hover{filter:brightness(1.15)}button:active{transform:scale(.95)}
+button.go{position:relative;overflow:hidden}button.go::after{content:"";position:absolute;top:0;left:-60%;width:40%;height:100%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.55),transparent);transform:skewX(-20deg);animation:fxshine 3.2s ease-in-out infinite}
+.item{transition:transform .15s,background .15s}.item:hover{transform:translateX(6px)}
+.chip span{transition:transform .15s,box-shadow .2s}
+.chip input:checked+span{animation:fxpop .3s ease-out;box-shadow:0 0 16px rgba(255,152,0,.55)}
+@keyframes fxpop{50%{transform:scale(1.15)}}
+.sheet .card{animation:fxrise .4s cubic-bezier(.2,.9,.3,1.15) both}
+.pill.ok{animation:fxglow 2.6s ease-in-out infinite}
+.fx-spark{position:fixed}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
+<div class="fx-bg"><i></i><i></i><i></i></div>
 <main>
   <div class="top">
     <div>
-      <h1>Lisans paneli</h1>
+      <h1 class="fx-title">Lisans paneli</h1>
       <p class="sub">Her işlem doğrudan GitHub'daki hesap listesine yazılır.</p>
     </div>
     <button id="gamesBtn" class="sm go">Oyun tanımla</button>
@@ -134,6 +173,8 @@ button.danger{border-color:#8a3b3b;color:var(--bad)}
 </div></div>
 
 <script>
+function fxBurst(){var c=["#ffb74d","#ff5252","#b388ff","#40c4ff","#69f0ae","#ffd740"];for(var i=0;i<30;i++){var s=document.createElement("i");s.className="fx-spark";var a=Math.random()*6.283,d=90+Math.random()*170;s.style.setProperty("--dx",Math.cos(a)*d+"px");s.style.setProperty("--dy",Math.sin(a)*d+"px");s.style.background=c[i%c.length];document.body.appendChild(s);setTimeout(function(x){x.remove()}.bind(null,s),1000)}}
+
 const ITER = 20000, DAY = 86400;
 const REPO = 'sevimliyusuf15-cyber/jollysystem';
 const $ = id => document.getElementById(id);
@@ -368,6 +409,7 @@ $('addBtn').onclick = async () => {
   say(m, 'Kaydediliyor…', true);
   if (!(await push('hesap ekle ' + user))) return say(m, 'Hesap kaydedilemedi', false);
   render();
+  fxBurst();
   say(m, 'Hesap hazır. Müşteriye ver → kullanıcı adı: ' + user + '  şifre: ' + pass + '  (birkaç dakika içinde girişe açılır)', true);
   $('pass').value = '';
 };
