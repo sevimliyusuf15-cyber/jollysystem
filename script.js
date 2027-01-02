@@ -1,5 +1,5 @@
 // JOLLY-SCRIPT
-// JOLLY-VERSION: 29
+// JOLLY-VERSION: 30
 // ==UserScript==
 // @name         VGarz FFA Takip
 // @namespace    vgarz-ffa-takip
@@ -186,6 +186,23 @@
   }
 
   // ---- Oyun sayfası ----
+  // Sohbet satırlarındaki bağlantılar dokununca profil penceresi açmasın.
+  // Sohbet satırı "İSİM #123 : mesaj" biçimindedir; menüdeki diğer bağlantılar aynen çalışır.
+  function isChatLink(a) {
+    for (let n = a, i = 0; n && i < 4 && n !== document.body; n = n.parentElement, i++) {
+      if (/#\d+\s*:/.test(n.textContent || '')) return true;
+    }
+    return false;
+  }
+  ['pointerdown', 'touchstart', 'mousedown', 'click'].forEach(type => {
+    window.addEventListener(type, e => {
+      const a = e.target && e.target.closest ? e.target.closest('a') : null;
+      if (!a || !isChatLink(a)) return;
+      a.removeAttribute('href'); a.removeAttribute('target');
+      if (type === 'click') { e.preventDefault(); e.stopImmediatePropagation(); }
+    }, true);
+  });
+
   let mine = null;
   try { mine = JSON.parse(localStorage.getItem(LS_MINE)); } catch (e) {}
 
